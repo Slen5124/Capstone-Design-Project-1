@@ -1,0 +1,22 @@
+/* Chat response loading indicator: follows the existing request lifecycle. */
+.chat-answer[data-state="loading"][aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  margin-right: 9px;
+  vertical-align: -2px;
+  border: 2px solid #dce5e1;
+  border-top-color: #345c4b;
+  border-radius: 50%;
+  animation: aloha-chat-spinner .8s linear infinite;
+}
+@keyframes aloha-chat-spinner {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-answer[data-state="loading"][aria-busy="true"]::before {
+    animation: none;
+  }
+}
