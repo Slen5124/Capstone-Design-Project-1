@@ -30,8 +30,9 @@
   function format(turn, ctx) {
     const sources=Array.isArray(turn.sources)?turn.sources:[];
     const records = sourceRecords(turn, ctx);
+    const reportsOnly = records.length && records.every(record => record.type === 'report_pdf');
     const button = records.length ? '<div class="chat-source-actions"><button class="chat-source-button" type="button" ' +
-      'aria-haspopup="dialog" data-source-turn="' + esc(turn.request_id) + '">원본 보기</button></div>' : '';
+      'aria-haspopup="dialog" data-source-turn="' + esc(turn.request_id) + '">' + (reportsOnly ? '보고서 열기' : '원본 보기') + '</button></div>' : '';
     return '<div class="qwen-answer-text" style="white-space:pre-wrap">'+esc(turn.answer||turn.error||'답변을 준비하고 있습니다.')+'</div>'+(sources.length?'<p class="qwen-answer-sources">근거: '+sources.map(esc).join(' · ')+'</p>':'')+
       button;
   }

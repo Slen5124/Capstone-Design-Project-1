@@ -30,5 +30,10 @@ const make=(code,start='2031-02-17')=>({ready:true,connected:true,role:'hq',page
  const schedule={type:'weekly_schedule',site_code:c.site.code,schedule_id:c.schedule,week_start:'2031-02-24'};
  const combined=M.format({...reviewed,source_records:[record,schedule]},c);
  assert.equal((combined.match(/원본 보기/g)||[]).length,1);
+ const pdf={type:'report_pdf',site_code:c.site.code,schedule_id:c.schedule,record_id:crypto.randomUUID(),week_start:'2031-02-17',revision:2};
+ const pdfTurn={...reviewed,source_records:[pdf]};
+ assert.match(M.format(pdfTurn,c),/보고서 열기/);
+ assert.equal(M.sourceRecords({...pdfTurn,source_records:[{...pdf,site_code:'other'}]},c).length,0);
+ assert.equal(M.sourceRecords({...pdfTurn,source_records:[{...pdf,record_id:'https://evil.invalid/file'}]},c).length,0);
  console.log('PASS: chat model scopes context and history, escapes output, retries and drops stale responses');
 })().catch(e=>{console.error(e);process.exitCode=1});
