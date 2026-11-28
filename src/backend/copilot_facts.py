@@ -215,6 +215,10 @@ def task_answer(data, origin, *, rejection=False, en=False):
 
 def task_location_answer(data, page, sources_available, en=False):
     task = task_label(data, en)
+    evidence=any(r.get('type') in {'manager_submission','ai_observation','submission_rejection'} for r in data.get('source_records',[]))
+    if not evidence:
+        return (f'I found the schedule entry for {task}, but no submitted photo or review record for this reporting week. The source button opens the task; it does not establish that a photo exists.' if en else
+                f'{task}의 공정표 항목은 있지만 이 주차에 제출된 사진이나 검토 기록은 찾지 못했어요. 원본 버튼으로 작업을 열 수 있으나 사진이 등록돼 있다는 뜻은 아니에요.')
     if en:
         screen = 'the site manager screen' if page == 'field' else 'the Task Review tab for this site'
         intro = f'You can see the photos and review history for {task} by selecting it in {screen}.'
