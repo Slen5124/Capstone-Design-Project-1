@@ -1,5 +1,9 @@
 # Optional semantic conversation search — phase 1
 
+For the PostgreSQL lexical deployment, read [the lexical setup](COPILOT_POSTGRES_LEXICAL.md)
+alongside this document. References to SQLite below describe the default/legacy
+phase-1 configuration, not a requirement for two active search databases.
+
 The existing SQLite full-text index and private JSON conversation archives remain
 in use. BGE-M3 can add semantic candidates for **past conversation lookup only**.
 ChromaDB is not required. Current schedule, progress, review and report queries

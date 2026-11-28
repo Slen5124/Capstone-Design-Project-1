@@ -22,6 +22,10 @@
 
 ## 화면에서 테스트하기
 
+과거 대화 의미 검색은 기본 비활성화된 선택 기능입니다. BGE-M3와 PostgreSQL의
+pgvector로 기존 SQLite 검색을 보조하며, 대화 원본 파일은 유지합니다.
+설치·별도 색인 작업·시험·원복 방법은 [의미 검색 안내](COPILOT_SEMANTIC_SEARCH.md)를 참고하세요.
+
 저장소 루트에서 `python -m http.server 4319 --bind 127.0.0.1 --directory prototype/aloha-web`을 실행합니다. [프로젝트 도구](http://127.0.0.1:4319/project-tools.html)를 열고 시험 API 주소와 본인 계정의 API 토큰을 입력한 뒤, 매장·공정표·월요일 날짜를 선택합니다.
 
 - 본사 계정으로 초안 생성 요청을 한 뒤 워커가 완료하면 목록을 갱신해 PDF를 받습니다.
@@ -37,3 +41,7 @@ node prototype/aloha-web/tests/project-tools.test.cjs
 ```
 
 Python 검사에는 기존 `tests/requirements.txt`와 워커 의존성을 사용합니다. PDF 통합 검사는 임시 DB와 합성 이미지로 실행되고, 챗봇 검사는 테스트용 모델 응답을 사용합니다.
+
+최신 질문 해석 경로의 설정, PostgreSQL 검색 선택, FE 로딩 스타일 연결과
+검증 범위는 [Agent 통합 인계 안내](AGENT_INTEGRATION_HANDOFF_20261128.md)를 참고하세요.
+소스의 Git 반영과 AWS 운영 배포는 별도이며, 이 안내는 운영 적용 완료를 뜻하지 않습니다.
