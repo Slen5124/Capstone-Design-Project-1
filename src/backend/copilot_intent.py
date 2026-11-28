@@ -43,6 +43,7 @@ class QueryPlan(BaseModel):
     needs: Literal['scope', 'goal', 'report_goal', 'photo_goal', 'task', 'week', 'week_goal'] = 'scope'
     history_topic: str = Field(default='', max_length=180)
     history_match: int | None = Field(default=None, ge=1, le=5)
+    history_reference_only: bool = False
     suggestions: list[str] = Field(default_factory=list, max_length=2)
 
 

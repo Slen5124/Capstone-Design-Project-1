@@ -746,11 +746,13 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
                 return local('도우미는 등록된 자료를 조회할 수 있습니다. 자료 제출이나 상태 변경은 해당 화면에서 직접 처리해 주세요.', 'I can look up the records. Use the appropriate page to submit evidence or make changes.') + '\n\n' + guide
             return guide
         if operation == 'history':
-            if plan.history_match and plan.history_match <= len(history) // 2:
+            if plan.history_match and plan.history_match <= len(history) // 2 and (
+                    os.getenv('ALO_COPILOT_SEMANTIC_SEARCH') != '1' or plan.history_reference_only):
                 question, reply = history[-2 * plan.history_match:][:2]
                 sources.append((EN_SOURCES if en else SOURCE_LABELS)['history'])
                 return local(f"이 대화에서 ‘{question['content']}’에 이렇게 답했어요.\n\n{reply['content']}", f"My earlier answer to ‘{question['content']}’ was:\n\n{reply['content']}")
-            hits = chat_search.search(s, ctx, plan.history_topic or payload.message, recent_ids)
+            excluded = [] if os.getenv('ALO_COPILOT_SEMANTIC_SEARCH') == '1' else recent_ids
+            hits = chat_search.search(s, ctx, plan.history_topic or payload.message, excluded, semantic_question=payload.message)
             if not hits:
                 return local('관련된 이전 대화가 확인되지 않습니다. 기억나는 작업명이나 주제를 알려주세요.', 'No related conversation was found. Please provide a task name or topic.')
             sources.append((EN_SOURCES if en else SOURCE_LABELS)['history'])

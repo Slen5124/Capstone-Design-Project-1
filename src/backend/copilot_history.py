@@ -106,6 +106,8 @@ def begin(s, site_code, actor, schedule_id, week, payload):
                 pair[1]['query_plan'] = item['query_plan']
             if schedule_id is not None and item.get('clarification'):
                 pair[1]['clarification'] = item['clarification']
+            if schedule_id is not None and item.get('dialogue_state'):
+                pair[1]['dialogue_state'] = item['dialogue_state']
             length = sum(len(turn['content']) for turn in pair)
             if size + length > 12000:
                 break

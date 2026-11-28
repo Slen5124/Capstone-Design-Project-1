@@ -1,5 +1,6 @@
 """Private, rebuildable full-text index for archived Qwen conversations."""
 import logging
+import os
 import re
 import sqlite3
 import unicodedata
@@ -12,6 +13,9 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 
 from copilot_history import archive_rows, read, scope_id, utc
+import copilot_vector
+import copilot_pg_lexical
+from sqlalchemy.exc import SQLAlchemyError
 
 
 RECALL_REQUEST = re.compile(
@@ -87,7 +91,24 @@ def put(db, ctx, document, file_id):
     ))
 
 
+def lexical_backend():
+    value = os.getenv('ALO_COPILOT_LEXICAL_BACKEND', 'sqlite')
+    if value not in {'sqlite', 'postgres'}:
+        raise ValueError('Invalid lexical search backend')
+    return value
+
+
 def rebuild(s):
+    if lexical_backend() == 'postgres':
+        try:
+            return copilot_pg_lexical.rebuild(s, index_terms, partition)
+        except (SQLAlchemyError, OSError, ValueError):
+            LOGGER.warning('PostgreSQL lexical index repair unavailable')
+            return None
+    return rebuild_sqlite(s)
+
+
+def rebuild_sqlite(s):
     """Reconcile existing and missed writes once at startup, without changing archives."""
     try:
         with database(s) as db, s.engine.connect() as c:
@@ -131,6 +152,12 @@ def rebuild(s):
 
 
 def record(s, ctx, document, file_id):
+    if lexical_backend() == 'postgres':
+        try:
+            copilot_pg_lexical.record(s, ctx, document, file_id, index_terms, partition)
+        except (SQLAlchemyError, OSError, ValueError):
+            LOGGER.warning('PostgreSQL lexical index write missed; repair will retry')
+        return
     try:
         with database(s) as db:
             put(db, ctx, document, file_id)
@@ -148,7 +175,17 @@ def excerpt(answer, terms):
     return ('…' if start else '') + answer[start:start + 898] + ('…' if start + 898 < len(answer) else '')
 
 
-def search(s, ctx, question, recent_ids):
+def text_candidates(s, ctx, question, recent_ids):
+    if lexical_backend() == 'postgres':
+        try:
+            return copilot_pg_lexical.candidates(s, ctx, question, recent_ids, index_terms, partition)
+        except (SQLAlchemyError, OSError, ValueError):
+            LOGGER.warning('PostgreSQL lexical search unavailable')
+            return []
+    return sqlite_candidates(s, ctx, question, recent_ids)
+
+
+def sqlite_candidates(s, ctx, question, recent_ids):
     terms = list(dict.fromkeys(index_terms(question)))[:40]
     if not terms:
         return []
@@ -167,16 +204,36 @@ def search(s, ctx, question, recent_ids):
     except (OSError, sqlite3.Error):
         LOGGER.warning('Could not search saved copilot conversations')
         return []
+    return candidates
+
+
+def merge_candidates(lexical, semantic):
+    """Reciprocal-rank fusion; keep text ranking exactly intact when disabled/down."""
+    if not semantic:
+        return lexical
+    scores, records = {}, {}
+    for ranking in (lexical, semantic):
+        for rank, item in enumerate(ranking, 1):
+            key = (str(item[0]), str(item[1]))
+            records.setdefault(key, item)
+            scores[key] = scores.get(key, 0) + 1 / (60 + rank)
+    return [records[key] for key in sorted(scores, key=lambda key: -scores[key])]
+
+
+def search(s, ctx, question, recent_ids, *, semantic_question=None):
+    lexical = text_candidates(s, ctx, question, recent_ids)
+    semantic = copilot_vector.candidates(s, partition(ctx), semantic_question or question, recent_ids)
+    candidates = merge_candidates(lexical, semantic)
     if not candidates:
         return []
     archives = s.table('question_archives')
     files = s.table('files')
     candidate_ids = [UUID(item[0]) for item in candidates]
-    term_set = set(terms)
+    term_set = set(index_terms(question))
     with s.engine.connect() as c:
         rows = {str(row['id']): row for row in c.execute(archive_rows(s).where(
             archives.c.site_id == ctx['site']['id'], archives.c.id.in_(candidate_ids),
-            files.c.uploaded_by == ctx['user_id'],
+            files.c.uploaded_by == ctx['user_id'], files.c.status == 'ready',
         )).mappings()}
         hits = []
         for turn_id, file_id, week in candidates:
