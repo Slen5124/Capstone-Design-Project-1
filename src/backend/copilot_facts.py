@@ -258,7 +258,7 @@ def weekly_answer(data, origin, en=False, count_only=False):
     title = week_label(data['reporting_week_start'], origin, en)
     scope = data.get('scope', 'all')
     status = data.get('status_filter', 'all')
-    rows = data['tasks'][:12]
+    rows = data['tasks']
     count = data.get('scope_count', data['counts']['total'])
     if en:
         metric = {'confirmed': 'tasks confirmed complete', 'needs_review': 'tasks awaiting HQ review',
@@ -363,6 +363,19 @@ def change_answer(data, origin, en=False):
     return '\n\n'.join(parts)
 
 
+def report_open_answer(data, origin, en=False):
+    week = week_label(data['week_start'], origin, en)
+    label = {'draft': ('초안', 'draft'), 'final': ('최종본', 'final report')}.get(data['mode'], ('보고서', 'report'))[bool(en)]
+    if data['status'] == 'available':
+        return (f"Here is {label} revision {data['revision']} for {week}. Use the report button below to open or download the saved PDF."
+                if en else f"{week}에 저장된 {label} {data['revision']}차를 찾았어요. 아래 ‘보고서 열기’ 버튼에서 PDF를 열거나 다운로드할 수 있어요.")
+    if data['status'] == 'unavailable':
+        return (f"A {label} record exists for {week}, but I couldn’t verify a PDF that can be opened. Check its generation status on the weekly report page."
+                if en else f"{week} {label} 기록은 있지만 열 수 있는 PDF를 확인하지 못했어요. 주간 보고서 화면에서 생성 상태를 확인해 주세요.")
+    return (f"I couldn’t find a saved {label} for {week}. You can create one from the Weekly report tab."
+            if en else f"{week}에 저장된 {label} PDF를 찾지 못했어요. 주간 보고서 탭에서 새로 생성할 수 있어요.")
+
+
 def report_status_answer(data, origin, en=False):
     week = week_label(data['week_start'], origin, en)
     rows = data['reports']
@@ -383,6 +396,33 @@ def report_status_answer(data, origin, en=False):
     return '\n\n'.join(f"{week} {'최종본' if row['mode'] == 'final' else '초안'} {row['revision']}차는 "
                         + (f"{row['approved_on']}에 " if row['approved_on'] and row['status'] == 'approved' else '')
                         + labels.get(row['status'], '상태를 확인할 수 없어요.') for row in rows)
+
+
+def report_catalogue_answer(data, origin, en=False):
+    count = data['available_count']
+    mode = data.get('mode', 'all')
+    selection = {'draft': 'draft PDFs', 'final': 'final PDFs'}.get(mode, 'PDFs')
+    versions = {'draft': 'the latest available draft per week', 'final': 'the latest available final per week'}.get(mode, 'the latest available draft and final per week')
+    label = {'draft': '초안', 'final': '최종본'}.get(mode, '초안·최종본')
+    if not count:
+        text = ('I checked all reporting weeks for this site and schedule, not just the selected week. '
+                'I couldn’t find a saved PDF that can be opened.' if en else
+                '선택한 주차에 한정하지 않고 현재 매장·공정표의 전체 주차를 확인했어요. 열 수 있는 저장된 보고서 PDF가 없어요.')
+        if data['unavailable_count']:
+            text += (' Generation records exist, but their PDFs are not ready or could not be verified.' if en else
+                     ' 생성 기록은 있지만 PDF가 준비되지 않았거나 파일을 확인하지 못한 항목은 있어요.')
+        return text
+    text = (f"Across all reporting weeks for this site and schedule, I found {count} saved {selection} covering {data['week_count']} weeks, counting {versions}."
+            if en else f"현재 매장·공정표의 전체 주차를 확인했어요. 주차별 {label}의 최신 버전 기준으로, {data['week_count']}개 주차에 열 수 있는 보고서 PDF가 {count}개 있어요.")
+    lines = []
+    for item in data['items']:
+        label = ('final' if item['mode'] == 'final' else 'draft') if en else ('최종본' if item['mode'] == 'final' else '초안')
+        lines.append(f"• {week_label(item['week_start'], origin, en)} · {label} " +
+                     (f"revision {item['revision']}" if en else f"{item['revision']}차"))
+    if count > len(lines):
+        text += (' The latest 20 are listed below.' if en else ' 아래에는 최신 20개만 표시했어요.')
+    return text + '\n\n' + '\n'.join(lines) + ('\n\nUse the report button below to select and open a PDF.' if en else
+        '\n\n아래 ‘보고서 열기’에서 원하는 PDF를 선택해 열거나 다운로드할 수 있어요.')
 
 
 def archive_answer(data, metric, en):

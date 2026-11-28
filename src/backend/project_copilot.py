@@ -52,7 +52,7 @@ EN_SOURCES = {
     'project_period': 'Current project schedule',
     'weekly_rejections': 'Field evidence and HQ review history', 'rejection_reason': 'Field evidence and HQ review history',
     'task_detail': 'AI observations and field evidence', 'change_requests': 'Schedule change requests',
-    'report_status': 'Stored reports and approvals', 'report_readiness': 'Report readiness records',
+    'report_status': 'Stored reports and approvals', 'report_open': 'Stored weekly report PDF', 'report_readiness': 'Report readiness records',
     'guide': 'Site user guide', 'history': 'Saved conversation', 'archive_inventory': 'AWS photo and vision archive inventory',
     'report_task_photos': 'Stored weekly report PDF',
 }
@@ -265,7 +265,8 @@ def task_detail(s, c, ctx, source_task_id, week_start, *, include_rejection=Fals
         day = submission_day(event, tz, week_start)
         if day is not None:
             submissions[event['id']] = (event, day)
-    sub, captured = next(reversed(submissions.values()), (None, None))
+    eligible=[item for item in submissions.values() if submission_attempt is None or item[0]['details'].get('attempt')==submission_attempt]
+    sub, captured = next(reversed(eligible), (None, None))
     rejected_observations = {event['observation_id'] for event in events if event['event_type'] == 'review_reject'}
     # Filter by observation date before selecting the latest value per camera and target.
     observations = {}
@@ -273,7 +274,7 @@ def task_detail(s, c, ctx, source_task_id, week_start, *, include_rejection=Fals
         if obs['task_id'] == row['id']:
             observations[obs['location_id'], obs['target_key'], obs['view_key']] = obs
     result = {
-        'found': True, 'source_task_id': found['source_task_id'], 'task_name': found['task_name'],
+        'found': True, 'task_id':str(row['id']), 'source_task_id': found['source_task_id'], 'task_name': found['task_name'],
         'week_start': week_start.isoformat(), 'week_finish': finish.isoformat(),
         'planned_start': str(found['planned_start']) if found['planned_start'] else None,
         'planned_finish': str(found['planned_finish']) if found['planned_finish'] else None,
@@ -281,6 +282,7 @@ def task_detail(s, c, ctx, source_task_id, week_start, *, include_rejection=Fals
         'original_finish': str(row['finish']) if row['finish'] else None,
         'verification': 'AI 관측' if found['processing_route'] == 'ai' else '현장 증빙',
         'status': (EN_STATUS if en else STATUS_LABELS).get(found['status'], found['status']),
+        'status_code': found['status'],
         'manager_progress_percent': sub['details'].get('progress_percent') if sub else None,
         'manager_capture_date': captured.isoformat() if captured else None,
         'manager_report': sub.get('body') if sub else None,
@@ -294,7 +296,8 @@ def task_detail(s, c, ctx, source_task_id, week_start, *, include_rejection=Fals
     task_keys = {'task_id': str(row['id']), 'task_name': row['task_name'], 'week_start': week_start.isoformat()}
     records = [source_record(ctx, 'task_schedule', **task_keys)]
     if sub:
-        records.append(source_record(ctx, 'manager_submission', **task_keys, record_id=str(sub['id'])))
+        records.append(source_record(ctx, 'manager_submission', **task_keys, record_id=str(sub['id']),
+                                     submission_attempt=sub['details'].get('attempt')))
     for obs in observations.values():
         records.append(source_record(ctx, 'ai_observation', **task_keys, record_id=str(obs['id']),
                                      target=obs['target_key'], date=obs['observation_date'].isoformat()))
@@ -365,6 +368,7 @@ SOURCE_LABELS = {
     'change_requests': '변경 요청',
     'report_readiness': '보고서 생성 준비 상태',
     'report_status': '저장된 보고서 승인 기록',
+    'report_open': '저장된 주간 보고서 PDF',
     'guide': '사이트 사용 안내',
     'history': '이전 대화 검색 결과',
 }
@@ -483,12 +487,13 @@ def pending_clarification(history, catalog):
     }
 
 
-def check_question_goal(config, question, context, operation):
+def check_question_goal(config, question, context, operation, query=None):
     lookup_context = {name: context[name] for name in ('selected_week', 'previous_verified_tasks',
                       'current_question_named_tasks', 'previous_operations', 'recent_questions_latest_first')}
     messages = [{'role': 'system', 'content': GOAL_CHECK_INSTRUCTIONS},
                 {'role': 'user', 'content': json.dumps({'question': question, 'context': lookup_context,
-                 'proposed_operation': operation}, ensure_ascii=False)}]
+                 'proposed_operation': operation,
+                 'proposed_lookup': query.model_dump(exclude_defaults=True) if query else None}, ensure_ascii=False)}]
     return parse_model(call_qwen(config, messages, []), GoalCheck)
 
 
@@ -528,6 +533,10 @@ def interpret_question(config, ctx, payload, history, selected, origin, catalog,
     if english_question(payload.message):
         prompt += '\nThis message is in English. Use language:"en" unless the user explicitly requests Korean.'
     heading = '\n공정표 작업 목록 (ID | 작업명 | 분류 | 현장 명칭):\n'
+    # Examples are optional; tool policy and verified context are mandatory.
+    # Leave space for task labels while staying inside the gateway message cap.
+    if len(prompt) + len(heading) > 11_200:
+        prompt = prompt.replace(ROUTING_EXAMPLES, '', 1)
     task_lines = []
     remaining = 11_800 - len(prompt) - len(heading)
     known_ids = pending['task_ids'] if pending else []
@@ -643,8 +652,8 @@ def interpret_question(config, ctx, payload, history, selected, origin, catalog,
     narrow_schedule = proposed.operation == 'schedule' and (
         proposed.scope in {'starting', 'continuing'} or proposed.status_filter != 'all' or proposed.list_mode == 'count')
     if len(plan.queries) == 1 and not narrow_schedule and proposed.operation in {
-            'guide', 'schedule', 'task_status', 'project_period', 'change_requests', 'report_status', 'open_record', 'write_redirect'}:
-        check = check_question_goal(config, payload.message, context, proposed.operation)
+            'guide', 'schedule', 'task_status', 'project_period', 'change_requests', 'report_status', 'report_open', 'open_record', 'write_redirect'}:
+        check = check_question_goal(config, payload.message, context, proposed.operation, proposed)
         if check and check.decision == 'clarify' and not (check.needs == 'task' and len(matched) == 1):
             topic = check.guide_topic
             if topic == 'scope' and proposed.guide_topic != 'scope':
@@ -694,10 +703,12 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
         if plan is None:
             return local('질문의 조회 조건을 확인하지 못했습니다. 확인할 작업이나 주차를 알려주세요.', 'I could not determine what to look up. Please specify the task or reporting week.')
         operation = plan.operation
+        if operation == 'acknowledge':
+            return local('알겠어요. 확인된 자료만 사용하고, 자료가 없으면 없다고 말씀드릴게요.', 'Understood. I’ll use verified records and tell you when information is unavailable.')
         if operation in SOCIAL_ANSWERS:
             return (EN_SOCIAL if en else SOCIAL_ANSWERS)[operation]
         if operation == 'unsupported':
-            return local('이 도우미는 현재 선택한 매장의 공정표, 진행률, 검토 기록, 주간 보고서와 사이트 사용법을 안내합니다.', 'I can look up records for the selected site. To ask about another site, select it first.')
+            return local('현재 선택한 매장의 자료만 확인할 수 있어요. 다른 매장은 홈 지도나 왼쪽 매장 목록에서 먼저 선택해 주세요. 해당 매장 조회 권한도 필요해요.', 'I can look up records only for the selected site. Select another store from the home map or left-hand site list first; your account also needs access to that store.')
         if operation == 'clarify':
             named = clarification_scope(payload.message, catalog)['task_ids']
             if not named and resuming and pending:
@@ -741,7 +752,10 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
             return local(*questions.get(needs, (CLARIFY, 'What would you like me to check or help you do?')))
         if operation in {'guide', 'write_redirect'}:
             sources.append((EN_SOURCES if en else SOURCE_LABELS)['guide'])
-            guide = EN_GUIDES[plan.guide_topic] if en else guide_excerpt(plan.guide_topic)
+            guide = EN_GUIDES.get(plan.guide_topic,EN_GUIDES['scope']) if en else guide_excerpt(plan.guide_topic if plan.guide_topic in GUIDE_HEADINGS else 'scope')
+            if plan.guide_focus != 'general':
+                from copilot_context_guides import focused_guide
+                guide = focused_guide(plan.guide_topic,plan.guide_focus,ctx.get('role'),en) or guide
             if operation == 'write_redirect':
                 return local('도우미는 등록된 자료를 조회할 수 있습니다. 자료 제출이나 상태 변경은 해당 화면에서 직접 처리해 주세요.', 'I can look up the records. Use the appropriate page to submit evidence or make changes.') + '\n\n' + guide
             return guide
@@ -776,10 +790,16 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
                 return local('이 매장의 원본 보관 목록을 확인할 수 없습니다.', 'An archive inventory is unavailable for this site.')
             return facts.archive_answer(collect(operation, data), plan.archive_metric, en)
 
+        # An inventory across all periods has no task or selected-week fallback.
+        if operation in {'report_status', 'report_open'} and plan.report_scope == 'all':
+            with s.engine.connect() as c:
+                return facts.report_catalogue_answer(
+                    collect('report_open', report_catalogue(s, c, ctx, plan.report_mode)), origin, en)
+
         task_id = str(plan.task) if plan.task is not None else None
         # A model-selected ID without a mention in the current question cannot break a tie in prior records.
         use_previous = task_id == 'previous' or (
-            not resuming and task_id in previous_tasks and not confirmed_mention(plan.task_mention, payload.message))
+            not plan.bindings_resolved and not resuming and task_id in previous_tasks and not confirmed_mention(plan.task_mention, payload.message))
         if use_previous:
             if len(previous_tasks) != 1:
                 remember_clarification('task')
@@ -832,12 +852,15 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
             if operation == 'report_task_photos':
                 return '\n\n'.join(facts.report_photos_answer(
                     collect(operation, report_task_photos(s, c, ctx, day, plan.report_mode)), origin, en) for day in weeks)
-            if operation in {'report_status', 'report_readiness'}:
+            if operation in {'report_status', 'report_open', 'report_readiness'}:
                 if origin and any(day < origin for day in weeks):
                     return local('공정표 시작 이전 주차에는 확인할 보고서 자료가 없습니다.', 'No report is available before the schedule start.')
                 if operation == 'report_readiness':
                     return '\n\n'.join(facts.report_answer(collect(operation, report_readiness(s, c, ctx, day)), origin, en)
                                        for day in weeks)
+                if operation == 'report_open':
+                    return '\n\n'.join(facts.report_open_answer(
+                        collect(operation, report_open(s, c, ctx, day, plan.report_mode)), origin, en) for day in weeks)
                 return '\n\n'.join(facts.report_status_answer(
                     collect(operation, report_status(s, c, ctx, day, plan.report_mode)), origin, en) for day in weeks)
 
@@ -854,11 +877,27 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
             if any(not row.get('found') for row in data):
                 return local('현재 매장의 공정표에서 해당 작업을 찾을 수 없습니다. 작업명이나 ID를 확인해 주세요.', 'That task was not found in this site’s schedule. Please check the name or ID.')
             if operation == 'open_record':
-                return facts.task_location_answer(data[-1], payload.page, bool(records), en)
+                if plan.bindings_resolved:
+                    task_keys={row.get('task_id') for row in data}
+                    days={str(day) for day in weeks}
+                    original=[r for r in prior_records if r.get('task_id') in task_keys and r.get('week_start') in days
+                              and r.get('site_code')==ctx['site']['code'] and r.get('schedule_id')==str(ctx['schedule']['id'])]
+                    if original:
+                        current=list(records.values());records.clear();remember(original);remember(current)
+                return facts.task_location_answer({**data[-1],'source_records':list(records.values())}, payload.page, bool(records), en)
             if operation in {'progress', 'compare_progress'}:
                 text, values = facts.progress_answer(data, origin, source=plan.progress_source,
                                                           include=plan.include, compare=operation == 'compare_progress', en=en)
                 comparisons.extend(values)
+                if plan.answer_detail in {'evidence','provenance','note'}:
+                    notes=[]
+                    for row in data:
+                        if row.get('manager_progress_percent') is not None:
+                            notes.append(local('이 수치는 현장 관리자의 제출 기록에서 가져왔어요.', 'This reading comes from the site manager’s submitted evidence.'))
+                            if row.get('manager_report') and plan.answer_detail in {'evidence','note'}:notes.append(row['manager_report'])
+                        if row.get('ai_observations'):notes.append(local('AI 관측 결과가 연결돼 있어요.', 'AI observation records are connected.'))
+                        if row.get('historical_observations'):notes.append(local('사람이 승인한 과거 라벨 자료의 수치이며, AI 모델의 추론 결과는 아니에요.', 'These readings are from human-approved historical labels, not an AI model measurement.'))
+                    if notes:text+='\n\n'+'\n'.join(dict.fromkeys(notes))
                 return text
             return '\n\n'.join(facts.task_answer(row, origin, rejection=rejection, en=en) for row in data)
 
@@ -1103,3 +1142,62 @@ Keep the answer short, and identify AWS original photo/archive inventory as the 
         return saved_answer(site_code,schedule_id,selected_week,payload,actor,generate)
 
     return router
+
+
+def report_open(s, c, ctx, start, mode_filter='all'):
+    """Return a scoped, verified existing artifact, never a model-created URL."""
+    reports = s.table('agent_reports')
+    rows = c.execute(select(reports).where(reports.c.site_id == ctx['site']['id'],
+        reports.c.schedule_id == ctx['schedule']['id'], reports.c.period_start == start)
+        .order_by(reports.c.revision.desc(), reports.c.id.desc())).mappings()
+    found = False
+    for row in rows:
+        provenance = row['provenance'] or {}
+        mode = provenance.get('mode', 'draft')
+        if provenance.get('kind') != 'project_weekly_report' or (mode_filter != 'all' and mode_filter != mode):
+            continue
+        found = True
+        if not row['report_file_id'] or row['status'] not in {'validated', 'approved'}:
+            continue
+        try:
+            pdf = s.verify_bytes(s.file(c, ctx, row['report_file_id'], kind='report_pdf'))
+            with pdf.open('rb') as stream:
+                if stream.read(5) != b'%PDF-':
+                    continue
+        except (HTTPException, OSError, ValueError):
+            LOGGER.warning('Stored report PDF could not be opened')
+            continue
+        return {'week_start': str(start), 'mode': mode, 'revision': row['revision'], 'status': 'available',
+                'source_records': [source_record(ctx, 'report_pdf', record_id=str(row['report_file_id']),
+                     week_start=str(start), revision=row['revision'], mode=mode)]}
+    return {'week_start': str(start), 'mode': mode_filter,
+            'status': 'unavailable' if found else 'missing_report'}
+
+
+def report_catalogue(s, c, ctx, mode_filter='all'):
+    """All reporting periods in the authorized site/schedule, not all sites."""
+    reports = s.table('agent_reports')
+    rows = c.execute(select(reports.c.period_start, reports.c.provenance).where(
+        reports.c.site_id == ctx['site']['id'], reports.c.schedule_id == ctx['schedule']['id'])
+        .order_by(reports.c.period_start.desc(), reports.c.revision.desc())).mappings()
+    periods = {}
+    for row in rows:
+        provenance = row['provenance'] or {}
+        mode = provenance.get('mode', 'draft')
+        if (provenance.get('kind') == 'project_weekly_report' and mode in {'draft', 'final'}
+                and (mode_filter == 'all' or mode_filter == mode)):
+            periods.setdefault((row['period_start'], mode), None)
+    items, records, available_weeks, count, unavailable = [], [], set(), 0, 0
+    for day, mode in periods:
+        result = report_open(s, c, ctx, day, mode)
+        if result['status'] != 'available':
+            unavailable += 1
+            continue
+        count += 1
+        available_weeks.add(day)
+        if len(items) < 20:
+            records.extend(result.pop('source_records'))
+            items.append(result)
+    return {'scope': 'all', 'mode': mode_filter, 'items': items, 'available_count': count,
+            'week_count': len(available_weeks), 'unavailable_count': unavailable,
+            'source_records': records}
