@@ -142,3 +142,24 @@ class RequestContractTests(unittest.TestCase):
         self.assertEqual(('task_status','10'),(p.queries[0].operation,p.queries[0].task))
         self.assertEqual('',a['understanding']['requests'][0]['goal_quote'])
         self.assertTrue(a['validation'][-1]['nonfatal_citation_warning'])
+
+class ReportFilterRenderingTests(unittest.TestCase):
+    def test_confirmed_mode_is_visible_in_the_inventory_summary(self):
+        from copilot_facts import report_catalogue_answer
+        data={'available_count':1,'week_count':1,'unavailable_count':0,'items':[
+            {'week_start':'2025-02-17','mode':'draft','revision':2}]}
+        draft=report_catalogue_answer(data|{'mode':'draft'},date(2025,1,6),True)
+        final=report_catalogue_answer(data|{'mode':'final','items':[]},date(2025,1,6),False)
+        self.assertIn('saved draft PDFs',draft);self.assertNotIn('draft and final',draft)
+        self.assertIn('주차별 최종본의 최신 버전',final)
+
+class RequestIntegrationTests(unittest.TestCase):
+    def test_new_route_uses_two_planning_calls_and_no_contradictory_self_review(self):
+        from aloha_fixture import Fixture
+        f=Fixture();self.addCleanup(f.close);f.observe(value=.5,index=4)
+        spec=RequestContractTests().spec(task_source='current',task_text='Drywall installation',time_source='selected')
+        replies=iter([{'language':'en','relation':'new','site':'selected','requests':[spec]}, {'r0':{'answer':'vision_progress'}}])
+        def qwen(*args):return {'content':json.dumps(next(replies))}
+        with patch.dict(os.environ,{'ALO_COPILOT_REQUEST_CONTRACT':'1','ALO_COPILOT_REVIEW_PLAN':'1','ALO_COPILOT_SINGLE_PLAN':'1','ALO_COPILOT_GROUNDED_FOLLOWUPS':'0'}),patch('project_copilot.qwen_config',return_value={'provider':'gpu'}),patch('project_copilot.call_qwen',side_effect=qwen) as model:
+            r=f.request('POST',f.base+'/copilot/ask',{'message':'Drywall installation progress?','week_start':str(f.start)})
+        self.assertEqual(200,r.status_code,r.text);self.assertIn('50%',r.json()['answer']);self.assertEqual(2,model.call_count)

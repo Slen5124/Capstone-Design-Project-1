@@ -30,6 +30,7 @@ from copilot_intent import (CLARIFICATION_INSTRUCTIONS, GOAL_CHECK_INSTRUCTIONS,
                             confirmed_mention, explicit_calendar_dates, explicit_week_numbers,
                             match_task_labels, parse_model, parse_plan, resolve_weeks, week_followup_plan)
 from copilot_followups import FOLLOWUP_INSTRUCTION, final_content
+from copilot_related import generate as related_questions
 
 
 STATUS_LABELS = {
@@ -400,10 +401,69 @@ def report_status(s, c, ctx, start, mode_filter='all'):
     return {'week_start': str(start), 'mode': mode_filter, 'reports': list(latest.values())}
 
 
+def report_open(s, c, ctx, start, mode_filter='all'):
+    """Return a scoped, verified existing artifact, never a model-created URL."""
+    reports = s.table('agent_reports')
+    rows = c.execute(select(reports).where(reports.c.site_id == ctx['site']['id'],
+        reports.c.schedule_id == ctx['schedule']['id'], reports.c.period_start == start)
+        .order_by(reports.c.revision.desc(), reports.c.id.desc())).mappings()
+    found = False
+    for row in rows:
+        provenance = row['provenance'] or {}
+        mode = provenance.get('mode', 'draft')
+        if provenance.get('kind') != 'project_weekly_report' or (mode_filter != 'all' and mode_filter != mode):
+            continue
+        found = True
+        if not row['report_file_id'] or row['status'] not in {'validated', 'approved'}:
+            continue
+        try:
+            pdf = s.verify_bytes(s.file(c, ctx, row['report_file_id'], kind='report_pdf'))
+            with pdf.open('rb') as stream:
+                if stream.read(5) != b'%PDF-':
+                    continue
+        except (HTTPException, OSError, ValueError):
+            LOGGER.warning('Stored report PDF could not be opened')
+            continue
+        return {'week_start': str(start), 'mode': mode, 'revision': row['revision'], 'status': 'available',
+                'source_records': [source_record(ctx, 'report_pdf', record_id=str(row['report_file_id']),
+                     week_start=str(start), revision=row['revision'], mode=mode)]}
+    return {'week_start': str(start), 'mode': mode_filter,
+            'status': 'unavailable' if found else 'missing_report'}
+
+
 def report_readiness(s, c, ctx, start):
     material = build_material(s, c, ctx, start)
     return {'week_start': str(start), 'ready_for_final': material['ready_for_final'], 'readiness': material['readiness'],
             'source_records': [source_record(ctx, 'report_readiness', week_start=start.isoformat())]}
+
+
+def report_catalogue(s, c, ctx, mode_filter='all'):
+    """All reporting periods in the authorized site/schedule, not all sites."""
+    reports = s.table('agent_reports')
+    rows = c.execute(select(reports.c.period_start, reports.c.provenance).where(
+        reports.c.site_id == ctx['site']['id'], reports.c.schedule_id == ctx['schedule']['id'])
+        .order_by(reports.c.period_start.desc(), reports.c.revision.desc())).mappings()
+    periods = {}
+    for row in rows:
+        provenance = row['provenance'] or {}
+        mode = provenance.get('mode', 'draft')
+        if (provenance.get('kind') == 'project_weekly_report' and mode in {'draft', 'final'}
+                and (mode_filter == 'all' or mode_filter == mode)):
+            periods.setdefault((row['period_start'], mode), None)
+    items, records, available_weeks, count, unavailable = [], [], set(), 0, 0
+    for day, mode in periods:
+        result = report_open(s, c, ctx, day, mode)
+        if result['status'] != 'available':
+            unavailable += 1
+            continue
+        count += 1
+        available_weeks.add(day)
+        if len(items) < 20:
+            records.extend(result.pop('source_records'))
+            items.append(result)
+    return {'scope': 'all', 'mode': mode_filter, 'items': items, 'available_count': count,
+            'week_count': len(available_weeks), 'unavailable_count': unavailable,
+            'source_records': records}
 
 
 def report_task_photos(s, c, ctx, start, mode):
@@ -927,6 +987,73 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
             'query_plan': plan.model_dump(exclude_defaults=True) if plan else None}
 
 
+def task_recommendation_state(t,observed=None,progress_lookup=False):
+    observed=observed or {}
+    data=[t,observed]
+    reading=any(d.get('manager_progress_percent') is not None or
+                any(o.get('installed_percent') is not None and o.get('status')!='rejected' for o in d.get('ai_observations',[])) or
+                any(o.get('installed_percent') is not None for o in d.get('historical_observations',[])) for d in data)
+    return {'task':str(t['source_task_id']),'name':t['task_name'],'week_start':t['week_start'],
+        'completion_confirmed':t.get('status_code')=='confirmed','review_state':t.get('status_code'),'has_manager_report':bool(t.get('manager_report')),
+        'has_progress':True if reading else False if progress_lookup else None,
+        'has_evidence':any(r['type'] in {'manager_submission','ai_observation','submission_rejection'} for r in t.get('source_records',[])),
+        'has_rejection':t.get('rejected_submission') is not None}
+
+
+def recommendation_state(s, ctx, result, selected=None):
+    """Read recommendation prerequisites without changing answer evidence or rights."""
+    state={'can_generate_report':ctx.get('role')=='hq',
+           'can_view_change_requests':ctx.get('role') in {'hq','field'},'tasks':[],
+           'has_report_pdf':None,'ready_for_final':None,'selected_week_start':str(selected) if selected else None}
+    evidence=result.get('evidence',[])
+    queries=(result.get('query_plan') or {}).get('queries',[])
+    for item in evidence:
+        d=item.get('data',{})
+        if item.get('type')=='report_open':
+            state['has_report_pdf']=(d['available_count']>0 if d.get('scope')=='all' else d.get('status')=='available')
+        if item.get('type')=='report_readiness':state['ready_for_final']=d.get('ready_for_final')
+        if item.get('type')=='report_task_photos' and 'missing' in d:state['missing_report_photos']=bool(d['missing'])
+        if d.get('week_start') and not state.get('week_start'):state['week_start']=d['week_start']
+        if d.get('reporting_week_start') and not state.get('week_start'):
+            state['week_start']=d['reporting_week_start']
+        if item.get('type')=='weekly_rejections':state['has_rejections']=d.get('task_count',0)>0
+    state['pdf_count']=sum(r.get('type')=='report_pdf' for r in result.get('source_records',[]))
+    if state['pdf_count']:state['has_report_pdf']=True
+    try:
+        with s.engine.connect() as c:
+            if ctx.get('schedule'):
+                tasks=s.table('schedule_tasks')
+                origin=c.execute(select(func.min(tasks.c.start)).where(tasks.c.schedule_id==ctx['schedule']['id'])).scalar()
+                state['week_one_start']=str(monday(origin)) if origin else None
+            for item in evidence:
+                d=item.get('data',{})
+                if d.get('found') and d.get('source_task_id') and d.get('week_start'):
+                    t=task_detail(s,c,ctx,str(d['source_task_id']),date.fromisoformat(d['week_start']),include_rejection=True)
+                    read_progress=any(q['operation'] in {'progress','compare_progress'} and str(q.get('task'))==str(d['source_task_id']) for q in queries)
+                    state['tasks'].append(task_recommendation_state(t,d,read_progress))
+                if item.get('type')=='weekly_rejections':
+                    for row in d.get('items',[]):
+                        t=task_detail(s,c,ctx,str(row['source_task_id']),date.fromisoformat(d['week_start']),include_rejection=True)
+                        state['tasks'].append(task_recommendation_state(t))
+            queries=(result.get('query_plan') or {}).get('queries',[])
+            if (os.getenv('ALO_COPILOT_CONTEXT_PLANNER')=='1' or os.getenv('ALO_COPILOT_REQUEST_CONTRACT')=='1') and queries and queries[0]['operation'] in {'clarify','thanks','acknowledge'}:
+                for frame in (result.get('dialogue_state') or {}).get('frames',[])[:4]:
+                    for tid in frame.get('task_ids',[])[:2]:
+                        day=(frame.get('weeks') or [str(selected)])[0]
+                        t=task_detail(s,c,ctx,tid,date.fromisoformat(day),include_rejection=True)
+                        if t.get('found'):
+                            state['tasks'].append(task_recommendation_state(t))
+            if any(q['operation'] in TASK_OPERATIONS for q in queries):
+                state['task_query_resolved']=bool(state['tasks'])
+            if (ctx.get('schedule') and state['has_report_pdf'] is None and state.get('week_start')
+                    and any(q['operation'] in {'report_readiness','report_status','report_task_photos'} for q in queries)):
+                r=report_open(s,c,ctx,date.fromisoformat(state['week_start']))
+                state['has_report_pdf']=r['status']=='available'
+    except Exception:
+        LOGGER.warning('Recommendation prerequisites incomplete; unknown availability retained')
+    return state
+
+
 def load_archive(site_code):
     configured = os.getenv('ALO_COPILOT_ARCHIVE_INDEX')
     if not configured:
@@ -975,6 +1102,13 @@ def create_router(s):
             if recalled:
                 result['sources'].append('이전 대화 검색 결과')
                 result['recalled_turn_ids'] = [item['request_id'] for item in recalled]
+            if os.getenv('ALO_COPILOT_GROUNDED_FOLLOWUPS') == '1':
+                language = 'en' if english_question(payload.message) or (result.get('query_plan') or {}).get('language') == 'en' else 'ko'
+                availability = recommendation_state(s, ctx, result, selected=week)
+                result.update(related_questions(payload.message, result,
+                    lambda messages: call_qwen(qwen_config(), messages, []),
+                    language=language, source_only=schedule_id is None,
+                    recent_history=history[-6:], availability=availability))
         except Exception as exc:
             preparing = isinstance(exc, HTTPException) and exc.status_code == 503 and 'GPU' in str(exc.detail)
             chat_store.finish(s, actor, document, retryable=preparing)
@@ -1133,6 +1267,40 @@ Keep the answer short, and identify AWS original photo/archive inventory as the 
             previous_tasks, referenced = previous_context(prior_records,
                 {str(row.id): str(row.source_task_id) for row in rows})
             pending = pending_clarification(history, catalog)
+            contract=os.getenv('ALO_COPILOT_REQUEST_CONTRACT')=='1'
+            if os.getenv('ALO_COPILOT_CONTEXT_PLANNER') == '1' or contract:
+                from copilot_context import resolve,executed_state
+                ask_structured=lambda messages,schema:call_qwen(qwen_config(),messages,[{'type':'function','function':{
+                        'name':'resolve_request','description':'Resolve the newest user request using the supplied authorized dialogue context.',
+                        'parameters':schema}}])
+                site={'name':ctx['site']['name'],'code':site_code,'role':ctx['role']}
+                if contract:
+                    from copilot_request import resolve_request
+                    plan,analysis=resolve_request(payload.message,history,catalog,selected_week,origin,site,ask_structured)
+                else:
+                    plan,analysis=resolve(payload.message,history,catalog,selected_week,origin,site,
+                        lambda messages:call_qwen(qwen_config(),messages,[]),ask_structured=ask_structured)
+                result=render_plan(s,ctx,payload,plan,selected_week,origin,catalog,previous_tasks,
+                    referenced,prior_records,history,recent_ids,pending)
+                if not contract and os.getenv('ALO_COPILOT_REVIEW_PLAN')=='1' and os.getenv('ALO_COPILOT_SINGLE_PLAN')=='1':
+                    from copilot_review import review_plan
+                    revised,review=review_plan(payload.message,result,plan,history,catalog,selected_week,origin,
+                        {'name':ctx['site']['name'],'code':site_code,'role':ctx['role']},
+                        lambda messages,schema:call_qwen(qwen_config(),messages,[{'type':'function','function':{
+                            'name':'review_request','description':'Check whether the verified reply answers the actual requested outcome; revise a lookup only when mismatched.',
+                            'parameters':schema}}]))
+                    if revised is not None:
+                        plan=revised
+                        result=render_plan(s,ctx,payload,plan,selected_week,origin,catalog,previous_tasks,
+                            referenced,prior_records,history,recent_ids,pending)
+                    result['intent_review']=review
+                result['request_analysis']=analysis
+                state=executed_state(plan,result.get('evidence',[]),origin,selected_week,catalog,payload.message)
+                if not state['frames']:
+                    from copilot_context import frames_from_history
+                    state['frames']=frames_from_history(history,origin,selected_week)
+                result['dialogue_state']=state
+                return result
             plan = None if pending else week_followup_plan(payload.message, history, previous_tasks)
             if plan is None:
                 plan = interpret_question(qwen_config(), ctx, payload, history, selected_week, origin,
@@ -1142,62 +1310,3 @@ Keep the answer short, and identify AWS original photo/archive inventory as the 
         return saved_answer(site_code,schedule_id,selected_week,payload,actor,generate)
 
     return router
-
-
-def report_open(s, c, ctx, start, mode_filter='all'):
-    """Return a scoped, verified existing artifact, never a model-created URL."""
-    reports = s.table('agent_reports')
-    rows = c.execute(select(reports).where(reports.c.site_id == ctx['site']['id'],
-        reports.c.schedule_id == ctx['schedule']['id'], reports.c.period_start == start)
-        .order_by(reports.c.revision.desc(), reports.c.id.desc())).mappings()
-    found = False
-    for row in rows:
-        provenance = row['provenance'] or {}
-        mode = provenance.get('mode', 'draft')
-        if provenance.get('kind') != 'project_weekly_report' or (mode_filter != 'all' and mode_filter != mode):
-            continue
-        found = True
-        if not row['report_file_id'] or row['status'] not in {'validated', 'approved'}:
-            continue
-        try:
-            pdf = s.verify_bytes(s.file(c, ctx, row['report_file_id'], kind='report_pdf'))
-            with pdf.open('rb') as stream:
-                if stream.read(5) != b'%PDF-':
-                    continue
-        except (HTTPException, OSError, ValueError):
-            LOGGER.warning('Stored report PDF could not be opened')
-            continue
-        return {'week_start': str(start), 'mode': mode, 'revision': row['revision'], 'status': 'available',
-                'source_records': [source_record(ctx, 'report_pdf', record_id=str(row['report_file_id']),
-                     week_start=str(start), revision=row['revision'], mode=mode)]}
-    return {'week_start': str(start), 'mode': mode_filter,
-            'status': 'unavailable' if found else 'missing_report'}
-
-
-def report_catalogue(s, c, ctx, mode_filter='all'):
-    """All reporting periods in the authorized site/schedule, not all sites."""
-    reports = s.table('agent_reports')
-    rows = c.execute(select(reports.c.period_start, reports.c.provenance).where(
-        reports.c.site_id == ctx['site']['id'], reports.c.schedule_id == ctx['schedule']['id'])
-        .order_by(reports.c.period_start.desc(), reports.c.revision.desc())).mappings()
-    periods = {}
-    for row in rows:
-        provenance = row['provenance'] or {}
-        mode = provenance.get('mode', 'draft')
-        if (provenance.get('kind') == 'project_weekly_report' and mode in {'draft', 'final'}
-                and (mode_filter == 'all' or mode_filter == mode)):
-            periods.setdefault((row['period_start'], mode), None)
-    items, records, available_weeks, count, unavailable = [], [], set(), 0, 0
-    for day, mode in periods:
-        result = report_open(s, c, ctx, day, mode)
-        if result['status'] != 'available':
-            unavailable += 1
-            continue
-        count += 1
-        available_weeks.add(day)
-        if len(items) < 20:
-            records.extend(result.pop('source_records'))
-            items.append(result)
-    return {'scope': 'all', 'mode': mode_filter, 'items': items, 'available_count': count,
-            'week_count': len(available_weeks), 'unavailable_count': unavailable,
-            'source_records': records}

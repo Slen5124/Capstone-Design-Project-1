@@ -174,6 +174,21 @@ class CompactPlanContractTests(unittest.TestCase):
         p,_=self.plan('Inspect that report.',[{'operation':'report_open','mode_ref':'context','time_ref':'context'}],h,'followup')
         self.assertEqual('all',p.queries[0].report_mode)
 
+class ContextIntegrationTests(unittest.TestCase):
+    def test_resolved_frame_is_saved_and_used_in_next_model_request(self):
+        from aloha_fixture import Fixture
+        f=Fixture();self.addCleanup(f.close);f.observe(value=.5,index=4)
+        def response(messages):
+            data=json.loads(messages[-1]['content']);frames=data['context']['frames']
+            if not frames:q={'operation':'progress','task_ref':'named','task':'1','task_mention':'Drywall installation','time_ref':'selected'}
+            else:
+                self.assertEqual(['1'],frames[0]['task_ids']);q={'operation':'progress','task_ref':'context','time_ref':'context','answer_detail':'evidence'}
+            return {'content':json.dumps({'language':'en','queries':[q]})}
+        with patch.dict(os.environ,{'ALO_COPILOT_CONTEXT_PLANNER':'1','ALO_COPILOT_GROUNDED_FOLLOWUPS':'0'}),patch('project_copilot.qwen_config',return_value={'provider':'gpu'}),patch('project_copilot.call_qwen',side_effect=lambda config,messages,tools:response(messages)):
+            a=f.request('POST',f.base+'/copilot/ask',{'message':'Drywall installation progress?','week_start':str(f.start)})
+            self.assertEqual(200,a.status_code,a.text)
+            b=f.request('POST',f.base+'/copilot/ask',{'message':'What supports that reading?','week_start':str(f.start)})
+            self.assertEqual(200,b.status_code,b.text);self.assertIn('50%',b.json()['answer'])
 
 class ConversationalBindingTests(unittest.TestCase):
     def resolve(self,question,query,history):

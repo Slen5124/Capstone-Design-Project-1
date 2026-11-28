@@ -32,3 +32,40 @@ class ReviewTests(unittest.TestCase):
     def test_reviewer_failure_does_not_delete_original_facts(self):
         plan,audit=self.run_review(None)
         self.assertIsNone(plan);self.assertEqual('review_unavailable_preserved',audit['decision'])
+
+class ResolvedOriginalSourceTests(unittest.TestCase):
+    def test_explicit_submission_version_does_not_open_the_latest_replacement(self):
+        from aloha_fixture import Fixture
+        f=Fixture();self.addCleanup(f.close)
+        original=f.submit(photos=[f.photo()])
+        f.submit(progress=100,photos=[f.photo()])
+        result={'relation':'new','queries':[{'requested_answer':'original_task_evidence','task':'4','task_ref':'named','task_mention':'ID 4','time_ref':'selected','submission_attempt':1,'attempt_mention':'attempt 1'}]}
+        env={'ALO_COPILOT_CONTEXT_PLANNER':'1','ALO_COPILOT_SINGLE_PLAN':'1','ALO_COPILOT_SEMANTIC_PLAN':'1','ALO_COPILOT_REVIEW_PLAN':'0','ALO_COPILOT_GROUNDED_FOLLOWUPS':'0'}
+        with patch.dict(os.environ,env),patch('project_copilot.qwen_config',return_value={'provider':'gpu'}),patch('project_copilot.call_qwen',return_value={'content':json.dumps(result)}):
+            answer=f.request('POST',f.base+'/copilot/ask',{'message':'Open submission attempt 1 for ID 4.','week_start':str(f.start)})
+        self.assertEqual(200,answer.status_code,answer.text)
+        refs=[r for r in answer.json()['source_records'] if r['type']=='manager_submission']
+        self.assertEqual([original['id']],[r['record_id'] for r in refs])
+        self.assertEqual(1,refs[0]['submission_attempt'])
+    def test_bound_task_source_keeps_rejected_original_after_replacement(self):
+        from aloha_fixture import Fixture
+        from uuid import uuid4
+        f=Fixture();self.addCleanup(f.close)
+        task_path=f.base+'/tasks/'+str(f.tasks['manager'])
+        original=f.submit(photos=[f.photo()])
+        review_id=str(uuid4())
+        rejected=f.request('POST',task_path+'/reviews',{'id':review_id,'target_event_id':original['id'],'outcome':'reject','body':'Closer photo required.'})
+        self.assertEqual(201,rejected.status_code,rejected.text)
+        f.submit(progress=100,photos=[f.photo()])
+        replies=iter([
+            {'language':'en','relation':'new','queries':[{'operation':'rejection_reason','task':'4','task_ref':'named','task_mention':'ID 4','time_ref':'selected'}]},
+            {'language':'en','relation':'followup','queries':[{'operation':'open_record','task_ref':'context','time_ref':'context'}]}])
+        env={'ALO_COPILOT_CONTEXT_PLANNER':'1','ALO_COPILOT_SINGLE_PLAN':'1','ALO_COPILOT_REVIEW_PLAN':'0','ALO_COPILOT_GROUNDED_FOLLOWUPS':'0'}
+        with patch.dict(os.environ,env),patch('project_copilot.qwen_config',return_value={'provider':'gpu'}),patch('project_copilot.call_qwen',side_effect=lambda *_:{'content':json.dumps(next(replies))}):
+            a=f.request('POST',f.base+'/copilot/ask',{'message':'Why was ID 4 rejected?','week_start':str(f.start)})
+            self.assertEqual(200,a.status_code,a.text)
+            b=f.request('POST',f.base+'/copilot/ask',{'message':'Open that original rejection record.','week_start':str(f.start)})
+            self.assertEqual(200,b.status_code,b.text)
+        records=b.json()['source_records']
+        self.assertIn(review_id,[r.get('review_id') for r in records])
+        self.assertEqual(review_id,records[0]['review_id'])
