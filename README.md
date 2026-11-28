@@ -90,6 +90,17 @@
 
 [업무 API 코드와 연결 안내](docs/api/README.md)에는 인증·현장 제출·검토·변경 요청·보고서 API와 OpenAPI 명세가 있습니다. 로컬 구현이며 PostgreSQL 통합 검증과 운영 배포는 별도 작업입니다.
 
+## Vision 결과 연동 현황 (2026-11-28 기준)
+
+| 영역 | 확인된 상태 |
+| --- | --- |
+| 추론 모델 | 전달된 Vision 실행 패키지는 DINOv2 + UPerNet을 사용합니다. SAM3는 라벨 제작 도구이며 운영 추론에서 호출하지 않습니다. |
+| DB·작업 연결 | 장소·구도·ROI와 주차별 실제 작업 UUID의 승인된 대응표가 없어 결과를 공식 작업 관측으로 자동 등록할 수 없습니다. |
+| API·워커 | 일일 Vision 접수 API 초안과 연동 설계는 저장소에 있지만 AWS 적용·운영 배포 근거는 확인되지 않았습니다. |
+| 보고서 | 사진 접수부터 추론·대표 결과 선정·공식 관측·주간 보고서까지의 전체 흐름은 아직 검증되지 않았습니다. |
+
+통합에 필요한 자료·승인·완료 조건은 [Vision 통합 체크리스트](docs/public/VISION_INTEGRATION_CHECKLIST_20261128.md)에, 확인한 전달 자료와 설계 근거는 [Vision 연동 인계 문서](docs/public/VISION_INTEGRATION_HANDOFF_20261128.md)에 정리했습니다. 배포 전 검증 계획은 [일일 Vision 배포 계획](docs/public/DAILY_VISION_DEPLOYMENT_PLAN.md)을 참고하세요.
+
 ## 협업 공간
 
 **[Notion 팀 페이지 바로가기](https://app.notion.com/p/1-8c15b79a9db5824eaf7a0103c8552003)**

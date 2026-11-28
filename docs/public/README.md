@@ -1,6 +1,6 @@
 # 백엔드·GPU 자료 전송 문서
 
-> 현재 운영 DB는 2026년 11월 9일 005 통합 적용 후 저장 테이블 20개와 뷰 12개입니다. 아래는 이전 구축 기록이며 최신 구조와 적용 상태는 [운영 DB 안내](../architecture/erd-workflow/README.md)를 따릅니다.
+> **최신 확인 (2026-11-27):** 운영 DB 읽기 전용 조회에서 public 업무 테이블 20개, 뷰 0개를 확인했습니다. migration ledger는 확인되지 않아 개별 SQL의 실제 적용 시점까지 증명하지는 못합니다. 최신 구조는 [운영 DB 안내](../architecture/erd-workflow/README.md), Vision 연동 상태는 [Vision 연동 인계 문서](VISION_INTEGRATION_HANDOFF_20261128.md)를 참고하세요. 아래 구축 기록은 작성 당시의 기록입니다.
 
 2026-10-15에 최신화한 Git 공개용 문서 및 DB 스키마다. 서버 상태는 2026-10-12 확인 기록을 기준으로 하며 접속 시 다시 조회한다.
 
@@ -10,6 +10,9 @@
 | [백엔드 기능과 DB 구조](BACKEND.md) | FastAPI·SQLAlchemy·PostgreSQL 역할, 파일 저장, 구현 범위 |
 | [DB 연결부터 GPU 사용까지](GPU_TRANSFER.md) | 관리자 DB·API 접속, 사용자 읽기 전용 키, ZIP 다운로드, GPU 할당·정리 |
 | [PostgreSQL 초기 스키마](../../src/backend/sql/001_initial.sql) | 테이블 10개·관계·인덱스·트리거·검증 제약 |
+| [Vision 연동 인계 문서](VISION_INTEGRATION_HANDOFF_20261128.md) | Vision·DB 자료 수신 현황, 미검증 범위, 후속 요청 초안 |
+| [Vision 통합 체크리스트](VISION_INTEGRATION_CHECKLIST_20261128.md) | 연동 전 필요한 자료·결정·검증 항목과 완료 조건 |
+| [일일 Vision 배포 계획](DAILY_VISION_DEPLOYMENT_PLAN.md) | 접수·결과 처리 흐름과 배포 전 검증 계획 |
 
 ## 공개 범위
 
