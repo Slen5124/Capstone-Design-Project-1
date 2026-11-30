@@ -1,6 +1,6 @@
 # 백엔드·GPU 자료 전송 문서
 
-2026-10-15에 최신화한 Git 공개용 문서 및 DB 스키마다. 서버 상태는 2026-10-12 확인 기록을 기준으로 하며 접속 시 다시 조회한다.
+기존 DB·API·AWS 설명은 2026-10-15 기준 기록이며 서버 상태는 접속 시 다시 조회한다. 2026-12-01 추가한 Vision 워커 현황은 아래 테스트 문서의 날짜와 검증 범위를 따른다.
 
 | 문서 | 내용 |
 |---|---|
@@ -8,6 +8,8 @@
 | [백엔드 기능과 DB 구조](BACKEND.md) | FastAPI·SQLAlchemy·PostgreSQL 역할, 파일 저장, 구현 범위 |
 | [DB 연결부터 GPU 사용까지](GPU_TRANSFER.md) | 관리자 DB·API 접속, 사용자 읽기 전용 키, ZIP 다운로드, GPU 할당·정리 |
 | [PostgreSQL 초기 스키마](../../src/backend/sql/001_initial.sql) | 테이블 10개·관계·인덱스·트리거·검증 제약 |
+| [일일 Vision 배포 계획](DAILY_VISION_DEPLOYMENT_PLAN.md) | 단계별 설계·검증 계획; 배포 완료 기록은 아님 |
+| [Vision 워커 테스트 상태](VISION_WORKER_TEST_STATUS.md) | 격리 테스트 결과와 미검증 범위 |
 
 ## 공개 범위
 
@@ -16,6 +18,8 @@
 문서의 `<AWS_HOST>` 같은 값은 입력해야 하는 자리표시자다. 실제 설정값으로 바꾸기 전에는 명령을 실행하지 않는다. 구축 매뉴얼의 DB 계정·DB 이름 자리표시자는 별도 제공되는 백엔드 코드의 db.py 설정과 맞춘다. 실행 파일과 manifest, 알려진 SSH 호스트 키는 관리자가 별도로 제공한다.
 
 ## 확인된 상태
+
+> 아래 운영 항목은 2026-10-15 기준 기록이며 현재 상태를 보증하지 않는다.
 
 - PostgreSQL 초기 SQL은 운영 DB에 이미 적용됐고 테이블이 생성돼 있다.
 - FastAPI·SQLAlchemy 구현과 AWS 배포를 완료했으며 DB 연결을 확인했다.
@@ -37,4 +41,4 @@ psql -h <DB_HOST> -U <DB_USER> -d <DB_NAME> -W -v ON_ERROR_STOP=1 --single-trans
 
 ## 이 브랜치의 범위
 
-공개 문서와 초기 DB SQL을 공유하는 브랜치다. FastAPI·SQLAlchemy 구현 코드는 로컬과 운영 서버에 있지만 이 공개 브랜치에는 포함하지 않았다. 이 브랜치만 받아서는 API 서비스를 실행할 수 없다.
+공개 문서와 초기 DB SQL, Vision 워커·인입·마감 소스, 비밀값 없는 systemd 예시, 합성 테스트를 포함한다. FastAPI·SQLAlchemy 운영 API 구현, 사진, 운영 매핑·토큰, 모델 가중치는 포함하지 않는다. 워커는 비공개 API selection runtime과 승인된 모델·현장 설정이 있어야 실행 가능하며, service 예시는 설치·활성화를 뜻하지 않는다. 격리 테스트 결과와 한계는 [Vision 워커 테스트 상태](VISION_WORKER_TEST_STATUS.md)를 확인한다.
