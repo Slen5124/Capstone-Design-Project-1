@@ -1,0 +1,54 @@
+[Unit]
+Description=ALOHA daily Vision CPU inference worker
+After=network-online.target alo-project-api.service
+Wants=network-online.target
+ConditionPathExists=/etc/alo-vision/api.token
+ConditionPathExists=/etc/alo-vision/worker.conf
+
+[Service]
+Type=simple
+User=alo-vision
+Group=alo-vision
+WorkingDirectory=/opt/alo-vision/app
+EnvironmentFile=-/etc/alo-vision/worker.conf
+Environment=PYTHONPATH=/opt/alo-vision/app
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HUB_DISABLE_TELEMETRY=1
+Environment=TRANSFORMERS_OFFLINE=1
+Environment=OMP_NUM_THREADS=2
+Environment=MKL_NUM_THREADS=2
+Environment=OPENBLAS_NUM_THREADS=2
+Environment=ALO_VISION_API_BASE=http://127.0.0.1:8002
+Environment=ALO_VISION_MODEL_ROOT=/opt/alo-vision/model/aloha_vision_server_20261126
+Environment=ALO_VISION_MODEL_FINGERPRINT=c660b49f72b31bc07709d628245ade8c5f5721f9f7ad50f08d15d741f091b71a
+Environment=ALO_VISION_INFERENCE_TIMEOUT_SECONDS=120
+LoadCredential=api-token:/etc/alo-vision/api.token
+ExecStart=/opt/alo-vision/venv/bin/python -m project_daily_worker
+Restart=on-failure
+RestartSec=20
+TimeoutStopSec=120
+UMask=0077
+CPUQuota=125%
+MemoryHigh=3G
+MemoryMax=4G
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadOnlyPaths=/opt/alo-vision/model
+ReadWritePaths=/var/lib/alo-vision
+
+[Install]
+WantedBy=multi-user.target

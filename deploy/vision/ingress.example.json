@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "profiles": [
+    {
+      "site_code": "example-site",
+      "location_id": "00000000-0000-4000-8000-000000000001",
+      "schedule_id": "00000000-0000-4000-8000-000000000002",
+      "view_key": "replace-after-camera-review",
+      "view_confirmed": false,
+      "mapping_version": "mapping-v1",
+      "timezone": "Etc/UTC",
+      "capture_pattern": "(?P<captured_at>\\d{8}T\\d{6}[+-]\\d{4})",
+      "capture_format": "%Y%m%dT%H%M%S%z",
+      "time_source_confirmed": false,
+      "enabled": false
+    }
+  ]
+}

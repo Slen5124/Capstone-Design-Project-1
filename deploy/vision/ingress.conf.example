@@ -1,0 +1,4 @@
+# This configuration contains paths and polling only; keep credentials elsewhere.
+ALO_VISION_INBOX=/var/lib/alo-vision/inbox
+ALO_VISION_INGRESS_STATE=/var/lib/alo-vision/ingress
+ALO_VISION_INGRESS_POLL_SECONDS=10
