@@ -252,3 +252,14 @@ docs/references/papers/*.[pP][dD][fF]
 !/prototype/public-demo/src/templates/03-weekly-report.html
 !/prototype/public-demo/src/templates/index.html
 !/prototype/aloha-web/project-tools.html
+
+# Local access material and publication scratch space
+**/private.json
+**/accounts.private.json
+aws/connection.local.json
+aws/access/alo-lightsail-known_hosts
+aws/access/alo-8gb-known_hosts
+aws/access/alo-8gb-v2-known_hosts
+.codex-build/
+*.safetensors
+*.engine

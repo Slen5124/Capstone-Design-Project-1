@@ -1,0 +1,38 @@
+name: Vision worker checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vision-worker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install development dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Compile Vision worker modules
+        run: python -m compileall -q src/vision
+      - name: Run offline worker contract tests
+        env:
+          PYTHONPATH: src/vision
+        run: >-
+          python -m pytest -q
+          tests/test_project_daily_worker.py
+          tests/test_project_photo_ingress.py
+          tests/test_project_daily_closer.py
+          tests/test_project_roi_adapter.py

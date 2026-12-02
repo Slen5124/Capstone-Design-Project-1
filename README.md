@@ -4,6 +4,15 @@
 
 경북대학교 SW중심대학 학부생중심 산학협력프로젝트 · 2026학년도 2학기
 
+## 현재 구현·검증 현황 (2026-12-02)
+
+- AWS의 API·포털, Vision 런타임·표면 워커·사진 인입 워커, 보고서 워커와 공정표 하네스의 기동·자동시작을 확인했다. API와 Vision health는 HTTP 200이었다. 서비스 기동과 모델 정확도 검증은 구분한다.
+- 현장 입력 폴더의 사진을 등록된 장소·촬영 시각·공정표 작업에 연결하고 결과 JSON과 일일 대표 사진을 관리한다. 품질 기준을 통과한 후보 중 현지 날짜별 가장 최근 사진을 선택하며, 원본 결과·반려·재제출 이력을 보존한다.
+- HTTPS·로그인·현장별 권한을 적용한 제한 공개 환경을 운영한다. 접속 허용과 담당자 승인 절차가 적용되며, 비공개 접속 주소·계정·토큰은 저장소에 포함하지 않는다.
+- 등록된 두 현장의 화면과 사진 미리보기의 사전 다운로드·캐시 재사용을 시험했다. 시연용 합성 사진/진행률은 실제 시공 증거와 구분한다.
+- Qwen 답변 생성, 실제 카메라 자동 전송, 현장 정답 정확도와 표면 관측값의 전체 공정률 환산 기준은 별도 검증 범위다. 24시간 안정성 시험 완료를 이 문서에서 주장하지 않는다.
+- 로컬 학습 전달본과 AWS 운영 가중치는 별개다. [최종 모델 전달본 안내](docs/public/FINAL_MODEL_DELIVERY.md)와 [워커 계약 시험 범위](docs/public/VISION_WORKER_TEST_STATUS.md)를 참고한다.
+
 ## 프로젝트 소개
 
 글로벌 리테일 매장의 현장 사진으로 시공 상태를 분석하고, 서버에 저장한 분석 결과와 공정표를 바탕으로 Agent가 근거 있는 보고서·질의응답을 제공하는 시스템을 개발합니다. 벽·천장 상태와 관측 가능한 ROI의 설치 비율을 분석하며, 전체 공정률 환산은 별도 기준이 필요합니다.
@@ -90,28 +99,32 @@
 
 [업무 API 코드와 연결 안내](docs/api/README.md)에는 인증·현장 제출·검토·변경 요청·보고서 API와 OpenAPI 명세가 있습니다. 로컬 구현이며 PostgreSQL 통합 검증과 운영 배포는 별도 작업입니다.
 
-## Vision 결과 연동 현황 (2026-11-28 기준)
+## Vision 결과 연동 현황 (2026-12-02 기준)
 
-| 영역 | 확인된 상태 |
+| 영역 | 확인 범위 |
 | --- | --- |
-| 추론 모델 | 전달된 Vision 실행 패키지는 DINOv2 + UPerNet을 사용합니다. SAM3는 라벨 제작 도구이며 운영 추론에서 호출하지 않습니다. |
-| DB·작업 연결 | 장소·구도·ROI와 주차별 실제 작업 UUID의 승인된 대응표가 없어 결과를 공식 작업 관측으로 자동 등록할 수 없습니다. |
-| API·워커 | 일일 Vision 접수 API 초안과 연동 설계는 저장소에 있지만 AWS 적용·운영 배포 근거는 확인되지 않았습니다. |
-| 보고서 | 사진 접수부터 추론·대표 결과 선정·공식 관측·주간 보고서까지의 전체 흐름은 아직 검증되지 않았습니다. |
+| 추론 모델 | 운영 UPerNet 런타임과 로컬 DINOv2/UPerNet 학습 전달본을 구분한다. SAM3 라벨 제작과 운영 추론을 혼동하지 않는다. |
+| DB·작업 연결 | 등록된 현장/장소/촬영시각과 공정표 작업 매핑을 이용한다. 원본 결과와 품질 판정·반려 이력을 분리한다. |
+| API·워커 | 운영 API, Vision 런타임/표면 워커/사진 인입과 보고서 워커의 기동을 확인했다. 공개 소스만으로 운영 배포가 완성되지는 않는다. |
+| 검증 | 합성 입력·가짜 API를 사용하는 계약 CI와 실제 모델 추론·현장 정확도 시험은 별개다. |
 
-통합에 필요한 자료·승인·완료 조건은 [Vision 통합 체크리스트](docs/public/VISION_INTEGRATION_CHECKLIST_20261128.md)에, 확인한 전달 자료와 설계 근거는 [Vision 연동 인계 문서](docs/public/VISION_INTEGRATION_HANDOFF_20261128.md)에 정리했습니다. 배포 전 검증 계획은 [일일 Vision 배포 계획](docs/public/DAILY_VISION_DEPLOYMENT_PLAN.md)을 참고하세요.
+자세한 범위와 미검증 사항은 [최종 모델 전달본 안내](docs/public/FINAL_MODEL_DELIVERY.md) 및 [워커 테스트 상태](docs/public/VISION_WORKER_TEST_STATUS.md)를 참고한다.
+
+## Python 개발 환경
+
+프로젝트 워커의 최소 지원 버전은 Python 3.11이며 `.python-version`에 선언한다. 개발·CI 의존성의 단일 원본은 `requirements-dev.txt`다. `tests/requirements.txt`는 이 파일을 참조한다.
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q tests/test_project_daily_worker.py tests/test_project_photo_ingress.py tests/test_project_daily_closer.py tests/test_project_roi_adapter.py
+```
+
+GitHub Actions의 `Vision worker checks`는 Ubuntu/Python 3.11에서 같은 검사를 실행한다. 운영 DB·서비스 토큰·GPU·모델 가중치 없이 동작한다. CPU 모델 추론용 의존성은 별도 `deploy/vision/requirements-runtime.lock.txt`로 관리하며 CI에서 설치하지 않는다.
 
 ## 협업 공간
 
-**[Notion 팀 페이지 바로가기](https://app.notion.com/p/1-8c15b79a9db5824eaf7a0103c8552003)**
-
-주요 일정 관리, 업무 배분, 회의 안건 정리와 회의록 작성은 Notion에서 진행합니다. GitHub에서는 코드와 프로젝트 문서를 관리합니다.
-
-회의록은 공개 가능 여부를 검토하고 고객사 내부 정보와 개인·접속 정보를 제외한 요약만 `docs/meetings/`에 반영합니다. 원본 회의록은 접근이 제한된 협업 공간에서 관리합니다.
-
-| 공간 | 용도 |
-| --- | --- |
-| [Notion 팀 페이지](https://app.notion.com/p/1-8c15b79a9db5824eaf7a0103c8552003) | 일정·업무 배분, 회의록(결정 사항·후속 업무), 다음 회의 안건 게시판 |
+팀의 일정·회의·자료는 협업 공간에서 관리한다. 공개 저장소에는 공개 가능한 코드와 문서만 반영하며 비공개 협업 링크·운영 접근 정보는 포함하지 않는다.
 
 ## 저장소 구성
 

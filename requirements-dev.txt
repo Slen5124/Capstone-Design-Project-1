@@ -1,0 +1,7 @@
+# Local and CI dependencies for offline Vision worker contract tests.
+# Install separately from deploy/vision/requirements-runtime.lock.txt, which
+# pins the CPU inference runtime and requires the PyTorch CPU wheel index.
+pytest>=8,<10
+httpx>=0.27,<1
+Pillow>=10,<13
+numpy>=1.26,<2
