@@ -44,7 +44,7 @@ API·DB, 현재 FE·로그인, Vision·보고서 워커와 배포 도구를 포�
 | 팀 | 경북대학교 2조 |
 | 수행 기간 | 2026학년도 2학기 |
 
-## 시스템 설계와 구현 계획
+## 초기 비전 연구와 구현 계획 (2026-11-02)
 
 **기준: 2026년 11월 2일 · 현장 4곳 라벨 완료, 현장 단위 교차검증(LOSO) 40회 완료, 기본 모델 DINOv2 + UPerNet 확정**
 
@@ -68,7 +68,7 @@ API·DB, 현재 FE·로그인, Vision·보고서 워커와 배포 도구를 포�
 | 데이터 (현장 4곳, 익명 SITE_A~D) | 사람 검수 라벨 A 397장(+ 전파 라벨 490장) · B 74장 · C 88장 · D 30장. 벽 2~6면, B·C·D는 천장 포함 |
 | 실험 설계 | 현장 하나씩을 시험용으로 비우는 현장 단위 교차검증: 4 fold × 시드 3개 × 디코더 3종 + Linear 하한선 = 40회. 분할 · 지표 · 통계 방법은 실행 전에 고정 |
 | 결과 (11/1) | 새 현장 벽 설치율 오차(MAE) 평균 **UPerNet 5.44%p** · Linear 5.86 · DPT 6.04 · MLP 6.52. UPerNet이 MLP·DPT보다 유의하게 낮음(Linear와는 차이 없음). ±10%p 이내 80%, 완료 판정 F1 0.92 |
-| 서비스 추론 결정 | 추론 기법(TTA·작은 ROI 확대)과 시간축 보정(VCC)은 평균 오차를 줄이지 못해 기본값에서 끔. 대신 확신도 상위 50%만 자동 보고하면 오차 4.32%p → 나머지는 사람 검수 |
+| 초기 연구의 검수 후보 | 추론 기법(TTA·작은 ROI 확대)과 시간축 보정(VCC)은 평균 오차를 줄이지 못해 기본값에서 끔. 대신 확신도 상위 50%만 자동 보고하면 오차 4.32%p → 나머지는 사람 검수 |
 | 진행 중 | 논문 제출(UCWIT 2026, 11/5) · 큰 인코더(DINOv2 ViT-L) 실험(SITE_A 4.53 → 3.28%p, 나머지 현장 진행 중) · 백엔드 · 에이전트 연동 |
 | 다음 계획 | 추가 현장 · 철거 구간 라벨 보강, 천장 · 바닥 대상 추가 학습, 라벨링 보조 도구를 Apache-2.0 구성으로 교체 후 재학습 |
 
@@ -87,7 +87,7 @@ API·DB, 현재 FE·로그인, Vision·보고서 워커와 배포 도구를 포�
 - 추론 기법과 시간축 보정(UPerNet 평균): 기본 5.44 → 반전·다중 배율 5.45 → 작은 ROI 확대 5.67 → 단순 인과 보정 6.38 → VCC 5.76. 확신도 상위 50%만 자동 보고하면 4.32.
 - SITE_D는 철거로 설치율이 실제로 줄어드는 특수 현장이라 평균에서 빼고 따로 보고합니다. 예외 목록(사람도 판정하기 어려운 행)을 빼도 순위는 같습니다(UPerNet 5.17 · Linear 5.55 · DPT 5.77 · MLP 6.23).
 
-결과 요약과 다음 계획은 [현재 비전 파이프라인](docs/planning/current-vision-pipeline.md)에 정리했습니다. 사진 · 라벨 · 가중치 · 실험 결과 원본은 공개하지 않습니다.
+당시 결과는 [초기 비전 파이프라인 기록](docs/planning/current-vision-pipeline.md)에 정리했습니다. 사진 · 라벨 · 가중치 · 실험 결과 원본은 공개하지 않습니다.
 
 실험 규격은 [`PROTOCOL.md`](src/vision/state_pipeline/vision_preprocessing/train/loso/PROTOCOL.md), 실행 방법(데이터 준비 · 명령어 · 결과 저장)은
 [`DATA_SETUP.md`](src/vision/state_pipeline/vision_preprocessing/train/loso/DATA_SETUP.md)에 있습니다.
@@ -118,7 +118,8 @@ API·DB, 현재 FE·로그인, Vision·보고서 워커와 배포 도구를 포�
 | API·워커 | 운영 API, Vision 런타임/표면 워커/사진 인입과 보고서 워커의 기동을 확인했다. 공개 소스만으로 운영 배포가 완성되지는 않는다. |
 | 검증 | 합성 입력·가짜 API를 사용하는 계약 CI와 실제 모델 추론·현장 정확도 시험은 별개다. |
 
-자세한 범위와 미검증 사항은 [최종 모델 전달본 안내](docs/public/FINAL_MODEL_DELIVERY.md) 및 [워커 테스트 상태](docs/public/VISION_WORKER_TEST_STATUS.md)를 참고한다.
+자세한 범위는 [최종 모델 전달본 안내](docs/public/FINAL_MODEL_DELIVERY.md) 및 [워커 테스트 상태](docs/public/VISION_WORKER_TEST_STATUS.md)를 참고한다.
+전달 모델의 지표는 [5도시 통합 모델 평가](docs/public/VISION_MODEL_EVALUATION.md), 사진 인입과 JSON 필드는 [Vision 파일명과 결과 계약](docs/api/VISION_RESULT_CONTRACTS.md)에 있다.
 
 ## Python 개발 환경
 

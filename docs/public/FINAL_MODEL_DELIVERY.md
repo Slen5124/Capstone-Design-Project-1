@@ -2,7 +2,22 @@
 
 갱신: 2026-12-02 (Asia/Seoul).
 
-## 전달본의 범위
+## 2026-11-26 실증 전달 기준
+
+팀에 전달한 기준 패키지는 `aloha_vision_server_20261126.zip`이다. 모델은 `aloha-joint-five-city-seed0-epoch4`이며 ViT-B/14 registers와 UPerNet을 사용한다.
+
+| 패키지 항목 | 용도 |
+| --- | --- |
+| `weights/vision_best.pt` | 5도시 통합 학습의 seed 0, best epoch 4 체크포인트 |
+| `model_cache/` 아래 `model.safetensors` | 학습 때 사용한 동결 DINOv2 인코더. 정확한 위치는 `provenance/model_manifest.json`의 `encoder_path`에 있다. |
+| `config/model.json` | 1024×576 입력, 8개 의미 분할 클래스와 8개 설치 상태 클래스 설정 |
+| `package_manifest.json`, `provenance/model_manifest.json` | 파일 경로와 SHA-256 확인 |
+
+기존에 받은 ZIP을 사용한다. 압축을 푼 뒤 `START_HERE_ko.txt`의 환경에서 `python verify_package.py`로 파일을 확인한다. 모델·인코더 파일과 해시 목록은 기존 팀 전달본을 사용한다. 저장소의 일일 워커도 패키지와 체크포인트 해시를 검사한다. [일일 워커 구현](../../src/vision/project_daily_worker.py)
+
+평가 항목은 [5도시 통합 모델 평가](VISION_MODEL_EVALUATION.md), 직접 추론과 일일·주간 결과 형식은 [Vision 파일명과 결과 계약](../api/VISION_RESULT_CONTRACTS.md)을 참조한다.
+
+## 이전 학습·로컬 추론 소스
 
 `final_model_delivery/final_model`은 DINOv2 + UPerNet의 학습·로컬 추론용 전달본이다. 폴더 이름만으로 AWS에서 사용하는 가중치 또는 현장 정확도 승인이 끝난 모델이라고 판단하지 않는다. 전달본에 checkpoint가 포함되지 않은 경우 승인된 가중치와 공개 인코더 캐시는 별도로 준비해야 한다.
 
