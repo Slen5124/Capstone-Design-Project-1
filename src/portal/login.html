@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ALOHA · Sign in</title>
+  <style>
+    :root{--ink:#172420;--muted:#777e77;--paper:#f8f8f3;--green:#253f32;--line:#dbdfd6;--accent:#d6e3bd}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:Arial,"Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+    button,input,select{font:inherit}button,a,input,select{-webkit-tap-highlight-color:transparent}button,a{touch-action:manipulation}
+    a{color:inherit}button{cursor:pointer}button:disabled{cursor:wait;opacity:.65}svg{display:block}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #9eae86;outline-offset:5px}
+    .shell{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(420px,1fr);padding:18px;gap:18px;min-height:100svh}
+    .hero{position:relative;isolation:isolate;overflow:hidden;min-height:740px;padding:44px 48px;color:#eff2e7;background:var(--green);border-radius:14px;display:flex;flex-direction:column;justify-content:space-between}
+    .hero:before{content:"";position:absolute;inset:0;z-index:-2;opacity:.13;background-image:linear-gradient(#bdcbb6 1px,transparent 1px),linear-gradient(90deg,#bdcbb6 1px,transparent 1px);background-size:70px 70px;mask-image:linear-gradient(transparent 13%,#000)}
+    .brand{display:flex;align-items:center;gap:20px}.brand-mark{font:500 65px/.8 Arial,sans-serif;letter-spacing:-6px}.brand-mark svg{width:90px;height:60px;fill:currentColor}.brand-label{padding-left:19px;border-left:1px solid #ffffff35;font-size:9px;line-height:1.7;letter-spacing:2px;color:#cdd7c7}
+    .hero-copy{position:relative;z-index:2;margin:65px 0 290px}.eyebrow{margin:0 0 24px;font-size:10px;font-weight:600;letter-spacing:2.8px;text-transform:uppercase;display:flex;align-items:center;gap:10px}.eyebrow:before{content:"";width:22px;height:1px;background:currentColor}
+    .hero h2{font-size:clamp(48px,5.2vw,86px);line-height:1.01;font-weight:400;letter-spacing:-4px;margin:0}.hero h2 em{font-family:Georgia,serif;font-weight:400;color:var(--accent)}
+    .hero-desc{margin:27px 0 0;color:#c7d3c1;font-size:13px;line-height:1.9;max-width:290px;word-break:keep-all}
+    .drawing{position:absolute;z-index:-1;width:92%;max-width:780px;right:-15%;bottom:50px;color:#b5c3a6;opacity:.5;transform:rotate(-8deg)}
+    .drawing .strong{stroke:#dce9c8;stroke-width:1.3}.drawing .guide{stroke-dasharray:4 7;opacity:.4}.drawing text{fill:currentColor;stroke:none;font:9px Arial;letter-spacing:2px}
+    .hero-bottom{position:relative;display:flex;justify-content:space-between;gap:15px;align-items:end;font-size:9px;letter-spacing:1.8px;line-height:1.8;color:#c2cdb9}.edition{display:flex;align-items:center;gap:8px}.edition i{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+    .right{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:84px 50px 66px}
+    .topline{position:absolute;top:28px;left:42px;right:34px;display:flex;justify-content:space-between;align-items:center;gap:15px}.product{font-size:11px;letter-spacing:2px;font-weight:600}.language{border:1px solid var(--line);border-radius:30px;display:inline-flex;padding:4px;gap:3px}.language button{border:0;background:none;padding:6px 10px;border-radius:20px;font-size:10px;color:#6f756e}.language button[aria-pressed=true]{background:#e6eadf;color:var(--ink);font-weight:700}
+    .login{width:100%;max-width:380px}.welcome{font:10px Arial;letter-spacing:2px;text-transform:uppercase;color:#7d8675;margin-bottom:18px;display:flex;align-items:center;gap:8px}.welcome:before{content:"";width:6px;height:6px;background:#55704e;border-radius:50%}
+    h1{margin:0;font-size:36px;font-weight:500;letter-spacing:-1.7px;line-height:1.25;word-break:keep-all}.intro{font-size:13px;color:var(--muted);line-height:1.8;margin:17px 0 34px;word-break:keep-all}
+    .field{display:block;margin:0 0 22px}.label-line{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;margin-bottom:10px}.label-line small{font:9px Arial;color:#959b91;font-weight:400;letter-spacing:1.5px}
+    .input-wrap{position:relative}.field input{appearance:none;width:100%;height:56px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font-size:14px;outline:0;transition:border-color .15s,box-shadow .15s;padding:0 45px 0 44px}
+    .field input::placeholder{color:#a2a69d;font-size:12px}.field input:focus{border-color:#60745a;box-shadow:0 0 0 3px #60745a12}.field input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #fff inset;-webkit-text-fill-color:var(--ink)}
+    .field-icon{position:absolute;left:16px;top:19px;pointer-events:none;color:#83907c;width:17px;height:17px}
+    .reveal{position:absolute;right:9px;top:9px;width:38px;height:38px;border:0;border-radius:5px;display:grid;place-items:center;background:none;color:#788170}.reveal:hover{background:#f2f4ee}.reveal svg{width:18px;height:18px}.reveal[aria-pressed=true]{background:#e9eee1;color:#30482b}
+    .caps{font-size:11px;color:#8b692d;margin:-10px 0 18px}.caps[hidden]{display:none}.notice{padding:13px 15px;margin:0 0 21px;border:1px solid #e5d2bb;background:#fbf2e7;border-radius:6px;font-size:12px;color:#8b512a;line-height:1.7}.notice:empty{display:none}
+    .submit{border:1px solid #25392b;background:var(--green);color:#f9faf5;width:100%;height:55px;border-radius:7px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:13px;font-weight:600;text-decoration:none;transition:background .15s,transform .15s}.submit:hover{background:#172e20;transform:translateY(-1px)}.submit svg{width:20px;height:20px;transition:transform .15s}.submit:hover svg{transform:translateX(3px)}
+    .support{display:flex;gap:10px;align-items:flex-start;color:#858c80;font-size:11px;line-height:1.8;margin:22px 0 0}.support svg{flex-shrink:0;width:13px;height:13px;margin-top:3px}
+    .foot{position:absolute;bottom:25px;left:0;right:0;text-align:center;font:9px Arial;letter-spacing:1.1px;color:#979f91}.foot span{display:inline-block;margin:0 7px}
+    .account{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0;margin-bottom:28px}.account strong{font-size:20px;font-weight:500;display:block;margin-bottom:8px}.account span{font-size:12px;color:var(--muted)}.logout{background:transparent;color:var(--ink);border-color:var(--line);justify-content:center;margin-top:12px}.logout:hover{background:#e8ecdf}
+    .join-link{font-size:12px;text-align:center;color:#7c8574;margin-top:23px;line-height:1.8}.join-link a{font-weight:600;text-underline-offset:4px;margin-left:8px}.signup-page .login{max-width:470px}.signup-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.signup-grid .field{margin:0}.signup-grid .wide{grid-column:1/-1}.signup-grid input{padding:0 13px;height:50px}.signup-note{font-size:11px;line-height:1.8;color:#7c8574;margin:22px 0}.status-card{border:1px solid var(--line);border-radius:10px;padding:23px;margin:25px 0;background:#fff}.status-card>strong{display:block;font-weight:500;font-size:23px;margin:20px 0 7px}.status-card>span{font-size:12px;color:#7b8474}.status-pill{display:inline-flex;padding:5px 10px;border-radius:20px;background:#f1eddb;color:#756628!important;font-size:11px!important}.status-pill.approved{background:#e4efdd;color:#385432!important}.status-pill.rejected{background:#f6e7df;color:#8a543c!important}.status-card dl{font-size:12px;border-top:1px solid #eee;padding-top:17px;margin-top:20px}.status-card dt{color:#88907f;margin-top:13px}.status-card dd{margin:5px 0 0;overflow-wrap:anywhere}.decision-reason{font-size:12px;line-height:1.8;border-top:1px solid #eee;margin-top:18px;padding-top:16px}.decision-reason p{white-space:pre-wrap;margin-bottom:0}
+    @media(min-width:1600px){.hero{padding:56px 64px}.hero-copy{margin-top:90px}.hero-desc{font-size:15px}.login{max-width:410px}h1{font-size:40px}.right{padding-left:80px;padding-right:80px}}
+    @media(max-width:1000px){.shell{grid-template-columns:minmax(0,1fr) minmax(380px,1fr)}.hero{padding:36px 30px}.hero h2{font-size:58px}.right{padding:90px 34px 70px}.drawing{width:120%;right:-25%}.hero-desc{max-width:240px}.hero-bottom{letter-spacing:1px;font-size:8px}.topline{left:30px;right:25px}h1{font-size:32px}}
+    @media(max-width:900px){.shell{display:block;padding:12px;min-height:100svh}.hero{min-height:0;height:225px;padding:25px 27px;border-radius:12px}.brand-mark{font-size:42px;letter-spacing:-4px}.brand-mark svg{width:65px;height:44px}.brand-label{font-size:7px;padding-left:12px}.brand{gap:15px}.hero-copy{margin:22px 0 0}.eyebrow,.hero-desc,.hero-bottom{display:none}.hero h2{font-size:36px;letter-spacing:-1.6px;line-height:1.05}.hero h2 br{display:none}.hero h2 em{display:block}.drawing{width:70%;max-width:390px;bottom:-100px;right:-9%;opacity:.26}.right{padding:88px 22px 65px;min-height:calc(100svh - 249px)}.topline{top:23px;left:22px;right:22px}.login{max-width:410px}h1{font-size:30px;letter-spacing:-1px}.intro{margin:13px 0 27px;font-size:12px}.welcome{margin-bottom:13px}.foot{bottom:14px;font-size:8px}.field{margin-bottom:19px}.support{font-size:10px}.language button{padding:5px 9px}}
+    @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+    @media(max-width:900px){.signup-grid{grid-template-columns:1fr}.signup-page .hero{height:180px}.signup-page .right{padding-top:85px}.signup-page .intro{margin-bottom:24px}}
+    @media(max-width:900px){.field input{font-size:16px}}
+  </style>
+  <link rel="stylesheet" href="/brand/fonts.css">
+  <link rel="stylesheet" href="/brand/brand-motion.css">
+  <script defer src="/brand/brand-motion.js"></script>
+</head>
+<body>
+<main class="shell">
+  <section class="hero" aria-label="ALOHA Store Projects">
+    <div class="brand"><div class="brand-mark" aria-label="alo"><svg class="alo-mark" role="img" aria-label="Alo Yoga" viewBox="0 0 71 48" width="71" height="48" xmlns="http://www.w3.org/2000/svg">
+  <path d="M22.826 19.591h5.771v27.43h-5.77v-1.928A13.973 13.973 0 0114.298 48C6.414 48 0 41.409 0 33.306c0-8.103 6.414-14.694 14.299-14.694 3.193 0 6.145 1.082 8.527 2.907zm-.145 13.715c0-4.861-3.76-8.816-8.382-8.816-4.623 0-8.382 3.955-8.382 8.816 0 4.862 3.76 8.816 8.382 8.816s8.382-3.954 8.382-8.816zM39.434 47.02h-5.906V0h5.906zm2.969-13.714c0-8.103 6.414-14.694 14.298-14.694C64.586 18.612 71 25.203 71 33.306 71 41.41 64.586 48 56.701 48s-14.298-6.591-14.298-14.694zm5.916 0c0 4.862 3.76 8.816 8.382 8.816 4.623 0 8.382-3.954 8.382-8.816 0-4.861-3.76-8.816-8.382-8.816s-8.382 3.955-8.382 8.816z"/>
+  <desc>Alo</desc>
+</svg></div><div class="brand-label">STORE<br>PROJECTS</div></div>
+    <div class="hero-copy"><p class="eyebrow">A SPACE TO BUILD TOGETHER</p><h2>Every detail.<br><em>One direction.</em></h2><p class="hero-desc" data-ko="도면 위의 계획이 하나의 공간이 될 때까지.\n현장과 본사가 같은 곳을 바라봅니다." data-en="From the first line to the finished space.\nOne shared view, every step of the way.">도면 위의 계획이 하나의 공간이 될 때까지.<br>현장과 본사가 같은 곳을 바라봅니다.</p></div>
+    <div class="brand-art" data-brand-scene aria-hidden="true"></div>
+    <div class="hero-bottom"><span>PLANNED WITH PRECISION.<br>BUILT WITH PURPOSE.</span><span class="edition"><i></i>ALOHA / PROJECT WORKSPACE</span></div>
+  </section>
+  <section class="right" aria-labelledby="login-title">
+    <header class="topline"><span class="product">ALOHA<span style="font-weight:400;color:#9ba390"> / WORKSPACE</span></span><div class="language" role="group" aria-label="Language / 언어"><button type="button" data-language="ko" aria-pressed="true">KO</button><button type="button" data-language="en" aria-pressed="false">EN</button></div></header>
+    <div class="login"><div class="welcome">WELCOME TO YOUR WORKSPACE</div><h1 id="login-title" data-ko="{{TITLE_KO}}" data-en="{{TITLE_EN}}">{{TITLE_KO}}</h1><p class="intro" data-ko="{{INTRO_KO}}" data-en="{{INTRO_EN}}">{{INTRO_KO}}</p>
+      {{FORM}}
+      <p class="support"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2"/><path d="M6.5 9V6a3.5 3.5 0 0 1 7 0v3"/><path d="M10 12v3"/></svg><span data-ko="담당 계정으로 로그인하면 연결된 매장과 작업을 확인할 수 있습니다." data-en="Use your assigned account to access your stores and projects.">담당 계정으로 로그인하면 연결된 매장과 작업을 확인할 수 있습니다.</span></p>
+    </div>
+    <footer class="foot"><span>ALO YOGA / STORE PROJECTS</span><span>BUILT AROUND YOUR WORK.</span></footer>
+  </section>
+</main>
+<script>
+(()=>{
+  const key='aloha-language-v1';let lang='ko';try{lang=localStorage.getItem(key)==='en'?'en':'ko'}catch{}
+  function language(value){lang=value;document.documentElement.lang=lang;document.querySelectorAll('[data-ko][data-en]').forEach(el=>el.textContent=el.dataset[lang].replace(/\\n/g,'\n'));document.querySelectorAll('[data-placeholder-ko]').forEach(el=>el.placeholder=el.dataset[lang==='ko'?'placeholderKo':'placeholderEn']);document.querySelectorAll('[data-language]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.language===lang)));updateReveal()}
+  document.querySelectorAll('[data-language]').forEach(b=>b.onclick=()=>{try{localStorage.setItem(key,b.dataset.language)}catch{}language(b.dataset.language)});
+  const password=document.querySelector('#password'),reveal=document.querySelector('#reveal'),caps=document.querySelector('#caps');
+  function updateReveal(){if(!reveal)return;const shown=password.type==='text';reveal.setAttribute('aria-pressed',String(shown));reveal.setAttribute('aria-label',lang==='ko'?(shown?'비밀번호 숨기기':'비밀번호 표시'):(shown?'Hide password':'Show password'))}
+  if(reveal)reveal.onclick=()=>{password.type=password.type==='password'?'text':'password';updateReveal();password.focus()};
+  if(password&&caps){const check=e=>{caps.hidden=!e.getModifierState?.('CapsLock')};password.addEventListener('keydown',check);password.addEventListener('keyup',check);password.addEventListener('blur',()=>caps.hidden=true)}
+  const form=document.querySelector('#sign-in,#sign-up');if(form)form.addEventListener('submit',e=>{if(form.id==='sign-up'&&form.elements.password.value!==form.elements.password_confirm.value){e.preventDefault();form.querySelector('.notice').textContent=lang==='ko'?'비밀번호 확인 값이 일치하지 않습니다.':'Passwords do not match.';return}const button=form.querySelector('[type=submit]');button.disabled=true;button.querySelector('span').textContent=form.id==='sign-up'?(lang==='ko'?'신청 중…':'Submitting…'):(lang==='ko'?'로그인 중…':'Signing in…')});
+  addEventListener('pageshow',()=>{const button=form?.querySelector('[type=submit]');if(button){button.disabled=false;language(lang)}});
+  language(lang);
+})();
+</script>
+</body>
+</html>
