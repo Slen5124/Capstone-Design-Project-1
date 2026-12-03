@@ -1,4 +1,5 @@
 """Site-authorized bounded uploads. No client-controlled storage paths."""
+import asyncio
 import hashlib
 import io
 import os
@@ -6,16 +7,70 @@ import re
 import tempfile
 import warnings
 import zipfile
+from functools import lru_cache
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import BoundedSemaphore, Lock
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import FileResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from fastapi.security import HTTPBearer
 from sqlalchemy import insert
 
 from project_service import fail
+
+
+# File reads have their own bounded workers so queued photos cannot exhaust
+# the shared workers used by ordinary API queries. No model is loaded here.
+_file_reads = ThreadPoolExecutor(max_workers=4, thread_name_prefix='alo-file-read')
+_preview_lock = Lock()
+_preview_pending = {}
+_preview_slots = BoundedSemaphore(2)
+
+
+def _photo_preview(path, source_sha256):
+    key = (path, source_sha256)
+    with _preview_lock:
+        entry = _preview_pending.setdefault(key, [Lock(), 0])
+        entry[1] += 1
+    try:
+        with entry[0]:
+            return _cached_photo_preview(path, source_sha256)
+    finally:
+        with _preview_lock:
+            entry[1] -= 1
+            if not entry[1]:
+                del _preview_pending[key]
+
+
+@lru_cache(maxsize=128)
+def _cached_photo_preview(path, source_sha256):
+    # Cache only small encoded JPEGs; at most two full images decode at once.
+    with _preview_slots:
+        return _render_photo_preview(path)
+
+
+def _render_photo_preview(path):
+    try:
+        with Image.open(path) as original:
+            if original.format not in {'JPEG', 'PNG', 'WEBP'} or original.width * original.height > 25_000_000:
+                fail(422, '미리보기를 만들 수 없는 사진입니다.')
+            original.thumbnail((640, 640), Image.Resampling.LANCZOS)
+            small = ImageOps.exif_transpose(original)
+            if 'A' in small.getbands() or 'transparency' in small.info:
+                rgba = small.convert('RGBA')
+                small = Image.new('RGB', rgba.size, 'white')
+                small.paste(rgba, mask=rgba.getchannel('A'))
+            else:
+                small = small.convert('RGB')
+            small.info.clear()
+            output = io.BytesIO()
+            small.save(output, format='JPEG', quality=80)
+            return output.getvalue()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError):
+        fail(422, '사진 미리보기를 만들 수 없습니다.')
 
 
 def validate_file(path, filename, purpose):
@@ -141,15 +196,23 @@ def create_router(s):
             if linked:
                 target.unlink(missing_ok=True)
 
+    def read_file(site_code, file_id, preview, actor):
+        with s.engine.connect() as c:
+            ctx = s.scope(c, site_code, actor, roles={'field', 'hq', 'viewer', 'vision', 'agent'})
+            row = s.file(c, ctx, file_id, kind='photo' if preview else None)
+        path = s.verify_bytes(row)
+        return row, path, _photo_preview(path, row['sha256']) if preview else None
+
     @router.get('/{file_id}', summary='매장·요청 참여 권한을 확인하고 파일 다운로드',
                 response_class=FileResponse, responses={200: {'content': {
                     'application/octet-stream': {'schema': {'type': 'string', 'format': 'binary'}}}}})
-    def download(site_code: str, file_id: UUID, actor=Depends(identity)):
-        with s.engine.connect() as c:
-            ctx = s.scope(c, site_code, actor, roles={'field', 'hq', 'viewer', 'vision', 'agent'})
-            row = s.file(c, ctx, file_id)
-        path = s.verify_bytes(row)
+    async def download(site_code: str, file_id: UUID, preview: bool = False, actor=Depends(identity)):
+        row, path, jpeg = await asyncio.get_running_loop().run_in_executor(
+            _file_reads, read_file, site_code, file_id, preview, actor)
+        headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
+        if preview:
+            return Response(jpeg, media_type='image/jpeg', headers=headers)
         return FileResponse(path, filename=path.name.split('_', 1)[-1],
-                            headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+                            headers=headers)
 
     return router

@@ -3,9 +3,8 @@ from datetime import date
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from fastapi.encoders import jsonable_encoder
 from fastapi.security import HTTPBearer
-from sqlalchemy import insert, select, update
+from sqlalchemy import func, insert, select, update
 
 from project_models import Classification, Observation, Review, Submission
 from project_service import digest, fail, monday
@@ -44,14 +43,50 @@ def create_router(s):
                 .join(u, u.c.id == m.c.user_id).where(
                     m.c.user_id == UUID(actor['user_id']), m.c.organization_id == UUID(actor['organization_id']),
                     m.c.is_active.is_(True), u.c.is_active.is_(True)).order_by(sites.c.code)).mappings()
-            return [dict(r) for r in rows]
+            result = [dict(r) for r in rows]
+            schedules, tasks, changes = (s.table(n) for n in ('schedules', 'schedule_tasks', 'change_requests'))
+            for row in result:
+                row['pending_actions'] = None
+                if row['role'] != 'hq':
+                    continue
+                schedule = c.execute(select(schedules).where(schedules.c.site_id == row['id'])
+                    .order_by(schedules.c.created_at.desc(), schedules.c.id).limit(1)).mappings().first()
+                review_count = change_count = 0
+                pending_task_ids = set()
+                breakdown = dict.fromkeys(('change_request', 'completion_requested', 'review_pending', 'observation_review_pending'), 0)
+                if schedule:
+                    ctx = {'site': row, 'schedule': dict(schedule), 'role': 'hq', 'identity': actor,
+                           'user_id': UUID(actor['user_id']), 'organization_id': UUID(actor['organization_id'])}
+                    task_rows = [dict(t) for t in c.execute(select(tasks).where(tasks.c.schedule_id == schedule['id'])).mappings()]
+                    ctx = s.task_read_context(c, ctx, task_rows)
+                    task_statuses = {t['id']: s.task_data(c, {**ctx, 'task': t})['status'] for t in task_rows}
+                    review_ids = {tid for tid, status in task_statuses.items() if status in {
+                        'completion_requested', 'review_pending', 'observation_review_pending'}}
+                    visible_changes = c.execute(select(changes.c.task_id, changes.c.to_organization_id).where(
+                        changes.c.site_id == row['id'], changes.c.schedule_id == schedule['id'],
+                        changes.c.status == 'pending',
+                        (changes.c.from_organization_id == ctx['organization_id']) |
+                        (changes.c.to_organization_id == ctx['organization_id']))).mappings().all()
+                    review_count = len(review_ids)
+                    change_count = sum(r['to_organization_id'] == ctx['organization_id'] for r in visible_changes)
+                    change_ids = {r['task_id'] for r in visible_changes}
+                    pending_task_ids = review_ids | change_ids
+                    for tid in pending_task_ids:
+                        reason = 'change_request' if tid in change_ids else task_statuses[tid]
+                        breakdown[reason] += 1
+                row['pending_actions'] = {'tasks': review_count, 'changes': change_count,
+                    'total': review_count + change_count, 'task_count': len(pending_task_ids), 'breakdown': breakdown}
+            return result
 
     @router.get('/sites/{site_code}/schedules', summary='매장의 공정표 버전')
     def schedules(site_code: str, actor=Depends(identity)):
         with s.engine.connect() as c:
             ctx = s.scope(c, site_code, actor, roles={'field', 'hq', 'viewer'})
             t = s.table('schedules')
-            return [dict(r) for r in c.execute(select(t).where(t.c.site_id == ctx['site']['id'])
+            tasks = s.table('schedule_tasks')
+            first_start = select(func.min(func.coalesce(tasks.c.start, tasks.c.effective_start))).where(
+                tasks.c.schedule_id == t.c.id).scalar_subquery()
+            return [dict(r) for r in c.execute(select(t, first_start.label('first_task_start')).where(t.c.site_id == ctx['site']['id'])
                                                .order_by(t.c.created_at.desc(), t.c.id)).mappings()]
 
     @router.get('/sites/{site_code}/overview', summary='선택 매장 요약·현지 시간·전체 및 주간 현황')
@@ -131,8 +166,9 @@ def create_router(s):
                 rows = s.weekly(c, ctx, week_start)['tasks']
                 return {'items': rows[offset:offset + limit], 'total': len(rows)}
             t = s.table('schedule_tasks')
-            rows = c.execute(select(t).where(t.c.schedule_id == schedule_id)
-                .order_by(t.c.display_order, t.c.id).offset(offset).limit(limit)).mappings()
+            rows = [dict(row) for row in c.execute(select(t).where(t.c.schedule_id == schedule_id)
+                .order_by(t.c.display_order, t.c.id).offset(offset).limit(limit)).mappings()]
+            ctx = s.task_read_context(c, ctx, rows)
             return {'items': [s.task_data(c, {**ctx, 'task': dict(r)}) for r in rows],
                     'offset': offset, 'limit': limit}
 
@@ -233,8 +269,10 @@ def create_router(s):
                         fail(409, '완료를 증명할 사진이 없습니다.')
                     for file_id in files:
                         s.verify_bytes(s.file(c, ctx, file_id, kind='photo'))
-                decided = any(e['target_event_id'] == latest['id'] and e['event_type'] in
-                              {'review_accept', 'review_reject', 'completion_confirm'} for e in events)
+                # Acceptance and completion are distinct decisions for the same proof.
+                blocking = ({'review_reject', 'completion_confirm'} if payload.outcome == 'complete'
+                            else {'review_accept', 'review_reject', 'completion_confirm'})
+                decided = any(e['target_event_id'] == latest['id'] and e['event_type'] in blocking for e in events)
             else:
                 if payload.outcome == 'complete':
                     fail(422, 'AI 관측 수락은 작업 완료 확인과 구분됩니다.')

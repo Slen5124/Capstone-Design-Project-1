@@ -13,10 +13,14 @@ from sqlalchemy import MetaData, Table, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from project_api import create_router
-from project_service import ProjectService
+from project_service import ProjectService, SERVICE_SCOPES
 from project_changes import create_router as changes_router
 from project_files import create_router as files_router
 from project_reports import create_router as reports_router
+from project_daily_records import create_router as daily_records_router
+from project_daily_review import create_router as daily_review_router
+from project_sites import create_router as sites_router
+from project_lifecycle import create_router as lifecycle_router
 
 
 def load_identities():
@@ -36,6 +40,12 @@ def load_identities():
                     raise ValueError()
                 for site in row['site_ids']:
                     UUID(site)
+                scopes = row['scopes']
+                allowed_scopes = SERVICE_SCOPES[row.get('kind', 'user')]
+                if (not isinstance(scopes, list) or not scopes or
+                        len(scopes) != len(set(scopes)) or
+                        any(not isinstance(scope, str) or scope not in allowed_scopes for scope in scopes)):
+                    raise ValueError()
             elif row.get('kind', 'user') == 'user':
                 UUID(row['user_id']); UUID(row['organization_id'])
             else:
@@ -51,8 +61,8 @@ def create_app(*, engine=None, tables=None, identities=None, storage_root=None, 
     if engine is None:
         from db import engine
     loaded = {} if tables is None else dict(tables)
-    weekly_reports = os.getenv("ALO_ENABLE_WEEKLY_REPORTS") == "1"
-    copilot = os.getenv("ALO_ENABLE_COPILOT") == "1"
+    weekly_reports = os.getenv('ALO_ENABLE_WEEKLY_REPORTS') == '1'
+    copilot = os.getenv('ALO_ENABLE_COPILOT') == '1'
 
     @asynccontextmanager
     async def lifespan(app):
@@ -61,12 +71,12 @@ def create_app(*, engine=None, tables=None, identities=None, storage_root=None, 
             with engine.connect() as c:
                 for name in ('sites', 'organizations', 'users', 'site_memberships', 'schedules',
                              'schedule_tasks', 'files', 'task_events', 'task_event_files',
-                             'task_observations', 'daily_records', 'schedule_task_locations', 'change_requests', 'agent_reports'):
+                             'task_observations', 'daily_records', 'locations', 'model_versions',
+                             'vision_location_mappings', 'vision_photo_candidates',
+                             'schedule_task_locations', 'change_requests', 'agent_reports'):
                     loaded[name] = Table(name, metadata, autoload_with=c, resolve_fks=False)
-                if weekly_reports or copilot:
-                    loaded["locations"] = Table("locations", metadata, autoload_with=c, resolve_fks=False)
                 if copilot:
-                    loaded["question_archives"] = Table("question_archives", metadata, autoload_with=c, resolve_fks=False)
+                    loaded['question_archives'] = Table('question_archives', metadata, autoload_with=c, resolve_fks=False)
         if copilot:
             from copilot_search import rebuild
             rebuild(app.state.project_service)
@@ -85,17 +95,31 @@ def create_app(*, engine=None, tables=None, identities=None, storage_root=None, 
             expose_headers=['Content-Disposition'], allow_credentials=False)
     service = ProjectService(engine, lambda: loaded, identities if identities is not None else load_identities,
                              storage_root or os.getenv('ALO_STORAGE_ROOT', '/home/ubuntu/alo-data'), clock)
+    if os.getenv('ALO_PORTAL_REGISTRATION_ENABLED') == '1':
+        from project_accounts import token_identity
+        auth_meta = MetaData()
+        accounts = Table('portal_accounts', auth_meta, autoload_with=engine, resolve_fks=False)
+        tokens = Table('portal_access_tokens', auth_meta, autoload_with=engine, resolve_fks=False)
+        users = Table('users', auth_meta, autoload_with=engine, resolve_fks=False)
+        service.identity_lookup = lambda hashed: token_identity(engine, accounts, tokens, users, hashed, service.clock())
     app.state.project_service = service
     app.include_router(create_router(service))
     app.include_router(changes_router(service))
     app.include_router(files_router(service))
     app.include_router(reports_router(service))
+    app.include_router(daily_records_router(service))
+    app.include_router(daily_review_router(service))
+    app.include_router(sites_router(service))
+    app.include_router(lifecycle_router(service))
     if weekly_reports:
         from project_weekly_reports import create_router as weekly_reports_router
         app.include_router(weekly_reports_router(service))
     if copilot:
         from project_copilot import create_router as copilot_router
         app.include_router(copilot_router(service))
+    if os.getenv('ALO_SCHEDULE_INTAKE_ENABLED') == '1':
+        from project_schedule import create_router as schedule_router
+        app.include_router(schedule_router(service))
 
     @app.get('/health', tags=['상태'])
     def health():

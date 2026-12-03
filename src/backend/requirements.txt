@@ -7,3 +7,4 @@ requests>=2.32,<3
 pypdf>=6,<7
 pypdfium2>=4,<6
 Pillow>=10,<13
+tzfpy==2.1.2

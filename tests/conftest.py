@@ -3,7 +3,7 @@ import os,sys
 from pathlib import Path
 os.environ.setdefault('ALO_DATABASE_URL','sqlite://')
 ROOT=Path(__file__).resolve().parents[1]
-for folder in ['src/vision','src/reporting','src/portal','src/backend']:
+for folder in ['src','src/vision','src/reporting','src/portal','src/backend']:
     sys.path.insert(0,str(ROOT/folder))
 
 

@@ -44,7 +44,7 @@ CREATE TABLE gt_datasets (
     archive_file_id UUID NOT NULL REFERENCES files(id),
     manifest_file_id UUID NOT NULL REFERENCES files(id),
     label_schema_version TEXT NOT NULL,
-    preprocessing_tool TEXT NOT NULL,
+    preprocessing_tool TEXT NOT NULL DEFAULT 'SAM3',
     review_status TEXT NOT NULL DEFAULT 'draft' CHECK (review_status IN ('draft', 'reviewed', 'approved')),
     description TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -54,9 +54,9 @@ CREATE TABLE gt_datasets (
 
 CREATE TABLE model_versions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    model_type TEXT NOT NULL CHECK (model_type ~ '^[a-z0-9]+([-_][a-z0-9]+)*$'),
+    model_type TEXT NOT NULL CHECK (model_type IN ('unet', 'mask-rcnn', 'deeplab-v3')),
     version TEXT NOT NULL CHECK (version ~ '^v[0-9]{3,}$'),
-    backbone TEXT NOT NULL,
+    backbone TEXT NOT NULL DEFAULT 'ResNet-50',
     gt_dataset_id UUID REFERENCES gt_datasets(id),
     weights_file_id UUID NOT NULL REFERENCES files(id),
     config_file_id UUID NOT NULL REFERENCES files(id),

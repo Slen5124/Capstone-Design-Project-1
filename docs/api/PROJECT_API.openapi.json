@@ -52,6 +52,48 @@
             "ProjectBearer": []
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "매장 등록"
+        ],
+        "summary": "본사 계정의 신규 매장 등록",
+        "operationId": "create_api_v1_sites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ]
       }
     },
     "/api/v1/sites/{site_code}/schedules": {
@@ -1403,6 +1445,16 @@
               "format": "uuid",
               "title": "File Id"
             }
+          },
+          {
+            "name": "preview",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Preview"
+            }
           }
         ],
         "responses": {
@@ -1469,6 +1521,16 @@
             "schema": {
               "type": "string",
               "title": "Week Start"
+            }
+          },
+          {
+            "name": "schedule_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "period_end",
+              "title": "Schedule Basis"
             }
           }
         ],
@@ -1942,6 +2004,1358 @@
         }
       }
     },
+    "/api/v1/sites/{site_code}/vision-intake-profile": {
+      "get": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "사진 등록 전 승인된 구도·모델 상태 확인",
+        "operationId": "intake_profile_api_v1_sites__site_code__vision_intake_profile_get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Location Id"
+            }
+          },
+          {
+            "name": "schedule_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Schedule Id"
+            }
+          },
+          {
+            "name": "view_key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "View Key"
+            }
+          },
+          {
+            "name": "mapping_version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Mapping Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/daily-records": {
+      "post": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "pending 일일 기록과 사진 후보 등록",
+        "operationId": "intake_api_v1_sites__site_code__daily_records_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyRecordIntake"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "일정·현지 날짜별 비전 처리 목록 조회",
+        "operationId": "list_daily_records_api_v1_sites__site_code__daily_records_get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "schedule_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Schedule Id"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "location_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location Id"
+            }
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/daily-records/{daily_record_id}": {
+      "get": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "일일 비전 처리 상태 조회",
+        "operationId": "get_daily_api_v1_sites__site_code__daily_records__daily_record_id__get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "daily_record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Daily Record Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/daily-records/{daily_record_id}/candidates": {
+      "get": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "후보 상태와 순위 조회",
+        "operationId": "list_candidates_api_v1_sites__site_code__daily_records__daily_record_id__candidates_get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "daily_record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Daily Record Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/vision-jobs": {
+      "get": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "실행 가능한 비전 후보 조회",
+        "operationId": "vision_jobs_api_v1_sites__site_code__vision_jobs_get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "analysis_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "surface",
+                "fixed_roi"
+              ],
+              "type": "string",
+              "default": "fixed_roi",
+              "title": "Analysis Mode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/vision-daily-closures": {
+      "get": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "일일 비전 후보 마감 대상 조회",
+        "operationId": "vision_daily_closures_api_v1_sites__site_code__vision_daily_closures_get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/vision-jobs/{candidate_id}/claim": {
+      "post": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "후보 독점 처리 lease 획득",
+        "operationId": "claim_job_api_v1_sites__site_code__vision_jobs__candidate_id__claim_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisionClaim"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/vision-jobs/{candidate_id}/result": {
+      "post": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "비전 결과 검증·JSON 파일 저장",
+        "operationId": "accept_result_api_v1_sites__site_code__vision_jobs__candidate_id__result_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "candidate_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Candidate Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisionJobResult"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/daily-records/{daily_record_id}/finalize": {
+      "post": {
+        "tags": [
+          "일일 비전 후보"
+        ],
+        "summary": "대표 후보 확정·작업 관측 등록",
+        "operationId": "finalize_daily_api_v1_sites__site_code__daily_records__daily_record_id__finalize_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "daily_record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Daily Record Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyFinalize"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/daily-records/{daily_record_id}/reviews": {
+      "post": {
+        "tags": [
+          "일일 사진 검토"
+        ],
+        "summary": "Reject",
+        "operationId": "reject_api_v1_sites__site_code__daily_records__daily_record_id__reviews_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "daily_record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Daily Record Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyEvidenceReview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/site-timezone": {
+      "get": {
+        "tags": [
+          "매장 등록"
+        ],
+        "summary": "매장 좌표의 현지 시간대 자동 조회",
+        "operationId": "timezone_api_v1_site_timezone_get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "latitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "Latitude"
+            }
+          },
+          {
+            "name": "longitude",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "Longitude"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/lifecycle": {
+      "get": {
+        "tags": [
+          "매장 종료·복구"
+        ],
+        "summary": "매장 종료 조건과 종료·복구 신청 이력",
+        "operationId": "summary_api_v1_sites__site_code__lifecycle_get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/lifecycle/close": {
+      "post": {
+        "tags": [
+          "매장 종료·복구"
+        ],
+        "summary": "확인한 매장을 종료 목록으로 이동",
+        "operationId": "close_api_v1_sites__site_code__lifecycle_close_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseSite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/lifecycle/restore-requests": {
+      "post": {
+        "tags": [
+          "매장 종료·복구"
+        ],
+        "summary": "종료 매장의 진행 목록 복구 신청",
+        "operationId": "restore_api_v1_sites__site_code__lifecycle_restore_requests_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreSite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/lifecycle/restore-requests/{request_id}/decision": {
+      "post": {
+        "tags": [
+          "매장 종료·복구"
+        ],
+        "summary": "중앙관리자의 매장 복구 승인·반려",
+        "operationId": "decide_api_v1_sites__site_code__lifecycle_restore_requests__request_id__decision_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/schedule-imports": {
+      "post": {
+        "tags": [
+          "공정표 접수·하네스"
+        ],
+        "summary": "공정표 PDF 저장·하네스 대기열 등록",
+        "operationId": "upload_api_v1_sites__site_code__schedule_imports_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "filename",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "title": "Filename"
+            }
+          },
+          {
+            "name": "X-Content-SHA256",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "X-Content-Sha256"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "공정표 접수·하네스"
+        ],
+        "summary": "Listing",
+        "operationId": "listing_api_v1_sites__site_code__schedule_imports_get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/schedule-imports/{job_id}": {
+      "get": {
+        "tags": [
+          "공정표 접수·하네스"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_v1_sites__site_code__schedule_imports__job_id__get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/schedule-imports/{job_id}/artifacts/{name}": {
+      "get": {
+        "tags": [
+          "공정표 접수·하네스"
+        ],
+        "summary": "Artifact",
+        "operationId": "artifact_api_v1_sites__site_code__schedule_imports__job_id__artifacts__name__get",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sites/{site_code}/schedule-imports/{job_id}/review": {
+      "post": {
+        "tags": [
+          "공정표 접수·하네스"
+        ],
+        "summary": "Review",
+        "operationId": "review_api_v1_sites__site_code__schedule_imports__job_id__review_post",
+        "security": [
+          {
+            "ProjectBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Site Code"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -2113,6 +3527,171 @@
         ],
         "title": "Classification"
       },
+      "CloseSite": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "summary_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Summary Digest"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true,
+            "title": "Confirmed"
+          },
+          "override_confirmed": {
+            "type": "boolean",
+            "title": "Override Confirmed",
+            "default": false
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "summary_digest",
+          "confirmed"
+        ],
+        "title": "CloseSite"
+      },
+      "DailyEvidenceReview": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "expected_selection_version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Selection Version"
+          },
+          "raw_result_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Raw Result Sha256"
+          },
+          "outcome": {
+            "type": "string",
+            "const": "reject",
+            "title": "Outcome"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "candidate_id",
+          "expected_selection_version",
+          "raw_result_sha256",
+          "outcome",
+          "body"
+        ],
+        "title": "DailyEvidenceReview"
+      },
+      "DailyFinalize": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "expected_selection_version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Selection Version"
+          },
+          "candidates_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Candidates Digest"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "expected_selection_version",
+          "candidates_digest"
+        ],
+        "title": "DailyFinalize"
+      },
+      "DailyRecordIntake": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Location Id"
+          },
+          "photo_file_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Photo File Id"
+          },
+          "captured_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Captured At"
+          },
+          "schedule_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Schedule Id"
+          },
+          "view_key": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "View Key"
+          },
+          "mapping_version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Mapping Version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "location_id",
+          "photo_file_id",
+          "captured_at",
+          "schedule_id",
+          "view_key",
+          "mapping_version"
+        ],
+        "title": "DailyRecordIntake",
+        "description": "Register one site-scoped photo candidate without accepting client ROI data."
+      },
       "Decision": {
         "properties": {
           "id": {
@@ -2185,6 +3764,76 @@
           "id"
         ],
         "title": "Message"
+      },
+      "NewSite": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^([a-z0-9][a-z0-9_-]{1,63})?$",
+            "title": "Code",
+            "default": ""
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Country"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "City"
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Timezone"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          },
+          "camera_url": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Camera Url",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "country",
+          "city",
+          "timezone",
+          "latitude",
+          "longitude"
+        ],
+        "title": "NewSite"
       },
       "Observation": {
         "properties": {
@@ -2263,6 +3912,49 @@
               }
             ],
             "title": "Overlay File Id"
+          },
+          "surface_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "wall",
+                  "floor",
+                  "ceiling"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surface Type"
+          },
+          "roi_box": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 4,
+                "minItems": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roi Box"
           }
         },
         "additionalProperties": false,
@@ -2302,6 +3994,24 @@
             "type": "string",
             "format": "date",
             "title": "Week Start"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "final"
+            ],
+            "title": "Mode",
+            "default": "draft"
+          },
+          "schedule_basis": {
+            "type": "string",
+            "enum": [
+              "period_end",
+              "latest_approved"
+            ],
+            "title": "Schedule Basis",
+            "default": "period_end"
           }
         },
         "additionalProperties": false,
@@ -2349,6 +4059,18 @@
             "maxLength": 2000,
             "title": "Error",
             "default": ""
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation"
           }
         },
         "additionalProperties": false,
@@ -2359,6 +4081,52 @@
           "input_digest"
         ],
         "title": "ReportResult"
+      },
+      "RestoreDecision": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Outcome"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Body",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "title": "RestoreDecision"
+      },
+      "RestoreSite": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "RestoreSite"
       },
       "Review": {
         "properties": {
@@ -2461,6 +4229,37 @@
               }
             ],
             "title": "Observation Id"
+          },
+          "reporting_week_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Week Start"
+          },
+          "photo_progress": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number",
+                  "maximum": 100.0,
+                  "minimum": 0.0
+                },
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Progress"
           }
         },
         "additionalProperties": false,
@@ -2511,6 +4310,380 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VisionClaim": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "worker_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._-]+$",
+            "title": "Worker Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "worker_id"
+        ],
+        "title": "VisionClaim"
+      },
+      "VisionJobResult": {
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Claim Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "input_fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Input Fingerprint"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisionResultArtifact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "surface_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VisionSurfaceArtifact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9._-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "claim_id",
+          "status",
+          "input_fingerprint"
+        ],
+        "title": "VisionJobResult"
+      },
+      "VisionResultArtifact": {
+        "properties": {
+          "schema_version": {
+            "type": "string",
+            "enum": [
+              "vision-result-v1",
+              "vision-result-v2"
+            ],
+            "title": "Schema Version"
+          },
+          "candidate_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Candidate Id"
+          },
+          "source_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Sha256"
+          },
+          "model_fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Model Fingerprint"
+          },
+          "roi_fingerprint": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Roi Fingerprint"
+          },
+          "quality_policy_version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Quality Policy Version"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/VisionTargetResult"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Targets"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "candidate_id",
+          "source_sha256",
+          "model_fingerprint",
+          "roi_fingerprint",
+          "quality_policy_version",
+          "targets"
+        ],
+        "title": "VisionResultArtifact"
+      },
+      "VisionRuntimeArtifact": {
+        "properties": {
+          "artifact_key": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Artifact Key"
+          },
+          "filename": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*\\.(?:png|jpg)$",
+            "title": "Filename"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "maximum": 10485760.0,
+            "minimum": 1.0,
+            "title": "Size Bytes"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256"
+          },
+          "bytes_base64": {
+            "type": "string",
+            "maxLength": 13981016,
+            "title": "Bytes Base64"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "artifact_key",
+          "filename",
+          "size_bytes",
+          "sha256",
+          "bytes_base64"
+        ],
+        "title": "VisionRuntimeArtifact"
+      },
+      "VisionSurfaceArtifact": {
+        "properties": {
+          "raw_result": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Raw Result"
+          },
+          "raw_result_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Raw Result Sha256"
+          },
+          "raw_result_bytes_base64": {
+            "type": "string",
+            "maxLength": 2796204,
+            "title": "Raw Result Bytes Base64"
+          },
+          "selection_quality": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Selection Quality"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/VisionRuntimeArtifact"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Artifacts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "raw_result",
+          "raw_result_sha256",
+          "raw_result_bytes_base64",
+          "selection_quality"
+        ],
+        "title": "VisionSurfaceArtifact"
+      },
+      "VisionTargetResult": {
+        "properties": {
+          "target_key": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Target Key"
+          },
+          "roi_px": {
+            "type": "integer",
+            "maximum": 25000000.0,
+            "minimum": 1.0,
+            "title": "Roi Px"
+          },
+          "installed_px": {
+            "type": "integer",
+            "maximum": 25000000.0,
+            "minimum": 0.0,
+            "title": "Installed Px"
+          },
+          "not_installed_px": {
+            "type": "integer",
+            "maximum": 25000000.0,
+            "minimum": 0.0,
+            "title": "Not Installed Px"
+          },
+          "occluded_px": {
+            "type": "integer",
+            "maximum": 25000000.0,
+            "minimum": 0.0,
+            "title": "Occluded Px"
+          },
+          "not_target_px": {
+            "type": "integer",
+            "maximum": 25000000.0,
+            "minimum": 0.0,
+            "title": "Not Target Px"
+          },
+          "other_surface_px": {
+            "type": "integer",
+            "maximum": 25000000.0,
+            "minimum": 0.0,
+            "title": "Other Surface Px",
+            "default": 0
+          },
+          "invalid_px": {
+            "type": "integer",
+            "maximum": 25000000.0,
+            "minimum": 0.0,
+            "title": "Invalid Px",
+            "default": 0
+          },
+          "observed_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Fraction"
+          },
+          "installed_ratio": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed Ratio"
+          },
+          "mean_confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Mean Confidence"
+          },
+          "sharpness_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpness Score"
+          },
+          "mean_luma": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 255.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Luma"
+          },
+          "extreme_luma_fraction": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extreme Luma Fraction"
+          },
+          "review_required": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Required"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target_key",
+          "roi_px",
+          "installed_px",
+          "not_installed_px",
+          "occluded_px",
+          "not_target_px",
+          "mean_confidence"
+        ],
+        "title": "VisionTargetResult"
       }
     },
     "securitySchemes": {

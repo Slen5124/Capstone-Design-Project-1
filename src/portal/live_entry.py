@@ -35,7 +35,7 @@ for config_key, environment_key in (
         os.environ[environment_key] = str(value).strip()
 if gpu_qwen:
     os.environ['ALO_COPILOT_PROVIDER'] = 'gpu'
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'runtime_api'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'backend'))
 from db import engine
 # Backend modules are in the sibling backend directory in this checkout.
 from project_app import create_app

@@ -90,6 +90,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(4, qwen.call_count)
 
     def test_saved_history_context_and_idempotency(self):
+        before_tables=set(self.f.tables)
         rid=uuid4()
         with patch('project_copilot.call_qwen',return_value=self.reply) as q:
             r=self.ask(rid=rid);self.assertEqual(200,r.status_code,r.text)
@@ -104,7 +105,7 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(2,len(stored));self.assertEqual('qwen',stored[0]['suggestion_source'])
         self.assertTrue(stored[0]['history_saved']);self.assertEqual(2,len(stored[0]['suggestions']))
         self.assertLess(stored[0]['asked_at'],stored[1]['asked_at'])
-        self.assertEqual(20,len(self.f.tables))
+        self.assertEqual(before_tables,set(self.f.tables))
         self.assertEqual(409,self.ask('different question',rid=rid).status_code)
 
     def test_user_week_site_and_file_isolation(self):

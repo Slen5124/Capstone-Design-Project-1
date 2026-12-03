@@ -47,6 +47,7 @@ class CopilotTests(unittest.TestCase):
         self.f.close()
 
     def test_copilot_is_scoped_and_read_only(self):
+        before_tables=set(self.f.tables)
         path = self.f.base + '/copilot/ask'
         with patch.dict(os.environ, self.env, clear=False), patch(
                 'project_copilot.call_qwen', return_value=plan('schedule')) as qwen:
@@ -59,7 +60,7 @@ class CopilotTests(unittest.TestCase):
         self.assertEqual(self.f.code, body['site_code'])
         self.assertEqual(str(self.f.start), body['week_start'])
         self.assertEqual(1, qwen.call_count)
-        self.assertEqual(20, len(self.f.tables))
+        self.assertEqual(before_tables, set(self.f.tables))
 
     def test_copilot_resolves_only_supported_scoped_plans(self):
         path = self.f.base + '/copilot/ask'

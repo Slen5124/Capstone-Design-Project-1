@@ -1,15 +1,14 @@
 """Frozen weekly report inputs and a persisted Agent job/result contract."""
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, timedelta
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from fastapi.encoders import jsonable_encoder
 from fastapi.security import HTTPBearer
 from sqlalchemy import insert, select, update
 
 from project_models import Decision, ReportClaim, ReportRequest, ReportResult
 from project_service import digest, fail
+from project_report_material import build_material
 
 
 def create_router(s):
@@ -19,28 +18,8 @@ def create_router(s):
     def identity(request: Request, credentials=Depends(HTTPBearer(auto_error=False, scheme_name="ProjectBearer"))):
         return s.authenticate(request)
 
-    def material(c, ctx, start):
-        cutoff = datetime.combine(start + timedelta(days=7), time.min,
-                                  ZoneInfo(ctx['site']['timezone'])).astimezone(timezone.utc)
-        ctx = {**ctx, '_as_of': cutoff}
-        current = s.weekly(c, ctx, start)
-        current.pop('local_now', None)
-        following = s.weekly(c, ctx, start + timedelta(days=7))
-        current['next_week_tasks'] = following['tasks']
-        previous_cutoff = datetime.combine(start, time.min, ZoneInfo(ctx['site']['timezone'])).astimezone(timezone.utc)
-        previous = {}
-        for item in current['tasks']:
-            if not item['continued_from_previous_week']:
-                continue
-            task = dict(c.execute(select(s.table('schedule_tasks')).where(
-                s.table('schedule_tasks').c.id == item['id'])).mappings().one())
-            previous[str(item['id'])] = s.task_data(c, {**ctx, 'task': task, '_as_of': previous_cutoff,
-                '_period_start': start - timedelta(days=7), '_period_finish': start - timedelta(days=1)})
-        current['previous_week'] = previous
-        current['comparison_rule'] = '이번 주 처음 시작한 작업에는 지난주 설명을 넣지 않습니다.'
-        current['ready_for_approval'] = all(t['status'] in {'confirmed', 'accepted', 'ai_observation_accepted'} and not t['handoffs']
-                                            for t in current['tasks']) and bool(current['tasks'])
-        return jsonable_encoder(current)
+    def material(c, ctx, start, schedule_basis='period_end'):
+        return build_material(s, c, ctx, start, schedule_basis=schedule_basis)
 
     def find(c, site_code, report_id, actor, roles):
         ctx = s.scope(c, site_code, actor, roles=roles, lock=True)
@@ -52,12 +31,18 @@ def create_router(s):
         return ctx, dict(row)
 
     def public(row):
+        provenance = row['provenance']
+        lease = provenance.get('claim') or {}
+        processing = row['status'] == 'pending' and lease.get('expires_at') and datetime.fromisoformat(lease['expires_at']) > s.clock()
         return {k: row[k] for k in ('id', 'schedule_id', 'period_start', 'period_finish', 'revision',
                                     'status', 'report_file_id', 'generated_at', 'approved_at')} | {
-            'input_digest': row['provenance']['input_digest']}
+            'input_digest': provenance['input_digest'], 'mode': provenance.get('mode', 'final' if provenance.get('input', {}).get('ready_for_final') else 'draft'),
+            'generation_state': 'ready' if row['report_file_id'] else 'failed' if row['status'] == 'failed' else 'processing' if processing else 'queued',
+            **({'schedule_basis': provenance['input']['schedule_basis']}
+               if 'schedule_basis' in provenance.get('input', {}) else {})}
 
     @router.get(root + '/report-input', summary='이번 주 비교·다음 주 작업과 보고서 준비 상태')
-    def inputs(site_code: str, schedule_id: UUID, week_start: str, actor=Depends(identity)):
+    def inputs(site_code: str, schedule_id: UUID, week_start: str, schedule_basis: str = 'period_end', actor=Depends(identity)):
         from datetime import date
         try:
             day = date.fromisoformat(week_start)
@@ -65,7 +50,7 @@ def create_router(s):
             fail(422, '날짜는 YYYY-MM-DD 형식으로 입력하세요.')
         with s.engine.connect() as c:
             ctx = s.scope(c, site_code, actor, schedule_id, roles={'field', 'hq', 'viewer'})
-            data = material(c, ctx, day)
+            data = material(c, ctx, day, schedule_basis)
             return {**data, 'input_digest': digest(data)}
 
     @router.post(root + '/reports', status_code=201, summary='주간 보고서 생성 작업 접수·입력 고정')
@@ -77,18 +62,26 @@ def create_router(s):
             if existing:
                 if (existing['site_id'] != ctx['site']['id'] or existing['schedule_id'] != schedule_id or
                         existing['period_start'] != payload.week_start or
+                        existing['provenance'].get('mode', 'draft') != payload.mode or
+                        existing['provenance'].get('input', {}).get('schedule_basis', 'period_end') != payload.schedule_basis or
                         existing['provenance'].get('requested_by') != str(ctx['user_id'])):
                     fail(409, '같은 보고서 ID의 요청이 다릅니다.')
                 response.status_code = 200
                 return public(existing)
             previous = c.execute(select(t.c.revision).where(t.c.schedule_id == schedule_id,
                 t.c.period_start == payload.week_start).order_by(t.c.revision.desc())).scalar()
-            frozen = material(c, ctx, payload.week_start)
+            frozen = material(c, ctx, payload.week_start, payload.schedule_basis)
+            if payload.mode == 'final' and not frozen['ready_for_final']:
+                fail(409, '필수 사진·작업 자료가 부족해 최종 보고서를 생성할 수 없습니다.')
+            explicit_mode = 'mode' in payload.model_fields_set
+            if explicit_mode:
+                frozen['generation_mode'] = payload.mode
             row = dict(id=payload.id, site_id=ctx['site']['id'], schedule_id=schedule_id,
                 period_start=payload.week_start, period_finish=payload.week_start + timedelta(days=6),
                 revision=(previous or 0) + 1, status='pending', generated_at=s.clock(),
                 report_file_id=None, approved_by=None, approved_at=None,
                 provenance={'kind': 'project_api_report', 'input': frozen, 'input_digest': digest(frozen),
+                            **({'mode': payload.mode} if explicit_mode else {}),
                             'requested_by': str(ctx['user_id'])})
             c.execute(insert(t).values(**row))
             return public(row)
@@ -99,18 +92,21 @@ def create_router(s):
         with s.engine.connect() as c:
             ctx = s.scope(c, site_code, actor, schedule_id, roles={'field', 'hq', 'viewer'})
             t = s.table('agent_reports')
-            rows = c.execute(select(t).where(t.c.site_id == ctx['site']['id'], t.c.schedule_id == schedule_id,
-                t.c.provenance['kind'].as_string() == 'project_api_report')
+            rows = c.execute(select(t).where(t.c.site_id == ctx['site']['id'], t.c.schedule_id == schedule_id)
                 .order_by(t.c.period_start.desc(), t.c.revision.desc()).limit(limit).offset(offset)).mappings()
-            digests = {}
-            items = []
+            current_digests, items = {}, []
             for row in rows:
                 if row['provenance'].get('kind') != 'project_api_report':
                     continue
-                week = row['period_start']
-                if week not in digests:
-                    digests[week] = digest(material(c, ctx, week))
-                items.append(public(row) | {'stale': digests[week] != row['provenance']['input_digest']})
+                mode = row['provenance'].get('mode')
+                basis = row['provenance'].get('input', {}).get('schedule_basis', 'period_end')
+                period = (row['period_start'], mode, basis)
+                if period not in current_digests:
+                    current = material(c, ctx, row['period_start'], basis)
+                    if mode is not None:
+                        current['generation_mode'] = mode
+                    current_digests[period] = digest(current)
+                items.append(public(row) | {'stale': current_digests[period] != row['provenance']['input_digest']})
             return {'items': items}
 
     @router.get('/sites/{site_code}/report-jobs', summary='Agent가 가져갈 생성 대기 작업')
@@ -118,8 +114,7 @@ def create_router(s):
         with s.engine.connect() as c:
             ctx = s.scope(c, site_code, actor, roles={'agent'})
             t = s.table('agent_reports')
-            rows = c.execute(select(t).where(t.c.site_id == ctx['site']['id'], t.c.status == 'pending',
-                t.c.provenance['kind'].as_string() == 'project_api_report')
+            rows = c.execute(select(t).where(t.c.site_id == ctx['site']['id'], t.c.status == 'pending')
                 .order_by(t.c.generated_at).limit(limit)).mappings()
             return {'items': [public(r) for r in rows if r['provenance'].get('kind') == 'project_api_report']}
 
@@ -189,7 +184,9 @@ def create_router(s):
             if row['status'] != 'validated':
                 fail(409, 'Agent 결과 등록을 마친 보고서만 검토할 수 있습니다.')
             if payload.outcome == 'accept':
-                current = material(c, ctx, row['period_start'])
+                current = material(c, ctx, row['period_start'], provenance.get('input', {}).get('schedule_basis', 'period_end'))
+                if 'mode' in provenance:
+                    current['generation_mode'] = provenance['mode']
                 if not current['ready_for_approval'] or digest(current) != provenance['input_digest']:
                     fail(409, '미검토 작업 또는 변경된 자료가 있습니다. 검토 후 새 보고서를 생성하세요.')
                 s.verify_bytes(s.file(c, ctx, row['report_file_id']))

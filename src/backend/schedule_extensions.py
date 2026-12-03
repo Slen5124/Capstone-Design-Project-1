@@ -1,32 +1,21 @@
 """Canonical extension requests with immutable, week-scoped schedule projection.
 
 The caller authenticates actor_id and holds a site row lock in a transaction.
-Original schedule_tasks dates are never updated. Context rows add the baseline
-and reporting-week information absent from the canonical request schema.
+Original schedule_tasks dates are never updated. Request context in task_events adds the baseline and reporting-week information.
 """
 from __future__ import annotations
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 import hashlib
 import json
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import Column, Date, Integer, MetaData, String, Table, insert, inspect, select, update
+from sqlalchemy import MetaData, Table, case, insert, inspect, select
 
-metadata = MetaData()
-contexts = Table('workflow_extension_context', metadata,
-    Column('request_id', String, primary_key=True),
-    Column('site_code', String, nullable=False),
-    Column('schedule_id', String, nullable=False),
-    Column('task_id', String, nullable=False),
-    Column('requested_week', Integer, nullable=False),
-    Column('applies_from_week', Integer, nullable=False),
-    Column('baseline_start', Date, nullable=False),
-    Column('baseline_end', Date, nullable=False),
-    Column('baseline_digest', String, nullable=False),
-    Column('created_at', String, nullable=False))
+from execution_state import state_query, insert_state
 
+contexts = state_query('workflow_extension_context')
 
 def fail(message, status=422):
     raise HTTPException(status, message)
@@ -83,27 +72,38 @@ def _week(value):
 
 
 def _resolve(c, supplied):
-    """Reflect canonical storage or the DB20 compatibility views."""
+    """Use canonical tables and compose the required projections in the backend."""
     result = dict(supplied)
-    inspector = inspect(c)
-    available = set(inspector.get_table_names()) | set(inspector.get_view_names())
-    aliases = {'change_requests': 'legacy_change_requests',
-               'site_memberships': 'legacy_site_memberships'}
-    for name in ('change_requests', 'change_request_decisions', 'site_memberships',
-                 'site_organizations', 'organizations', 'schedule_tasks', 'schedules'):
-        physical = aliases.get(name, name)
-        if physical not in available:
-            physical = name
-        if physical in available and (name not in result or physical != name):
-            result[name] = Table(physical, MetaData(), autoload_with=c, resolve_fks=False)
-    result['_context_available'] = contexts.name in available
+    available = set(inspect(c).get_table_names())
+    for name in ('change_requests', 'site_memberships', 'organizations', 'schedule_tasks', 'schedules', 'task_events'):
+        if name not in result and name in available:
+            result[name] = Table(name, MetaData(), autoload_with=c, resolve_fks=False)
+    if 'task_events' in result and 'change_requests' in result:
+        decision = result['task_events'].alias('decision_event')
+        application = result['task_events'].alias('application_event')
+        requests = result['change_requests']
+        result['_decisions'] = select(
+            decision.c.request_id, decision.c.site_id, decision.c.actor_id.label('decided_by'),
+            requests.c.to_organization_id.label('recipient_org_id'),
+            case((decision.c.event_type == 'request_accept', 'accepted'), else_='rejected').label('outcome'),
+            decision.c.body.label('reason'), decision.c.occurred_at.label('decided_at'),
+            application.c.occurred_at.label('applied_at'), application.c.actor_id.label('applied_by')
+        ).select_from(decision.join(requests, requests.c.id == decision.c.request_id).outerjoin(
+            application, (application.c.request_id == decision.c.request_id)
+            & application.c.event_type.in_(['schedule_apply', 'work_apply'])
+        )).where(decision.c.event_type.in_(['request_accept', 'request_reject'])).subquery('request_decisions')
+    if 'site_memberships' in result:
+        membership = result['site_memberships']
+        result['_participating_organizations'] = select(membership.c.site_id, membership.c.organization_id).where(
+            membership.c.is_active.is_(True)).distinct().subquery('participating_organizations')
+    result['_context_available'] = 'task_events' in result
     return result
 
 
 def _required(tables, *, write=False):
-    required = {'change_requests', 'change_request_decisions'}
+    required = {'change_requests', '_decisions'}
     if write:
-        required |= {'site_memberships', 'site_organizations', 'schedule_tasks'}
+        required |= {'site_memberships', '_participating_organizations', 'schedule_tasks'}
     missing = required - tables.keys()
     if missing and write:
         fail('Extension workflow tables are unavailable: ' + ', '.join(sorted(missing)), 503)
@@ -123,10 +123,10 @@ def actor_access(c, tables, site, actor_id):
     membership = tables['site_memberships']
     row = c.execute(select(membership).where(membership.c.site_id == _uuid(site['id']),
         membership.c.user_id == _uuid(actor_id, 'Authenticated actor', 403),
-        membership.c.active.is_(True))).mappings().first()
+        membership.c.is_active.is_(True))).mappings().first()
     if row is None or row['role'] not in {'field', 'hq', 'viewer'}:
         fail('An active membership in this site is required', 403)
-    associations = tables['site_organizations']
+    associations = tables['_participating_organizations']
     recipients = [dict(item) for item in c.execute(select(associations).where(
         associations.c.site_id == _uuid(site['id']),
         associations.c.organization_id != row['organization_id'])).mappings()]
@@ -150,11 +150,11 @@ def _local_week(value, site, project):
 def _rows(c, tables, site, project):
     if not _required(tables):
         return []
-    requests, decisions = tables['change_requests'], tables['change_request_decisions']
+    requests, decisions = tables['change_requests'], tables['_decisions']
     rows = [dict(row) for row in c.execute(select(requests).where(
         requests.c.site_id == _uuid(site['id']),
         requests.c.schedule_id == _uuid(project['schedule_id']),
-        requests.c.kind.in_(['extension', 'schedule']))).mappings()]
+        requests.c.request_type.in_(['extension', 'schedule']))).mappings()]
     if not rows:
         return []
     ids = [row['id'] for row in rows]
@@ -230,7 +230,7 @@ def list_extensions(c, tables, site, project, week):
     projected = {str(task['id']): task for task in _project_tasks(_all_tasks(c, tables, project), events, week)}
     result = []
     for row in sorted(events, key=lambda item: (_instant(item['created_at']), str(item['id']))):
-        if row['kind'] != 'extension' or row['_requested_week'] > week:
+        if row['request_type'] != 'extension' or row['_requested_week'] > week:
             continue
         decision, context = row['_decision'], row['_context']
         pending = decision is None or (decision['outcome'] == 'accepted' and not decision.get('applied_at'))
@@ -261,7 +261,7 @@ def _member(c, tables, site, actor_id, role, organization_id=None):
     membership = tables['site_memberships']
     query = select(membership).where(membership.c.site_id == _uuid(site['id']),
         membership.c.user_id == _uuid(actor_id, 'Authenticated actor', 403),
-        membership.c.active.is_(True), membership.c.role == role)
+        membership.c.is_active.is_(True), membership.c.role == role)
     if organization_id is not None:
         query = query.where(membership.c.organization_id == _uuid(organization_id))
     row = c.execute(query).mappings().first()
@@ -303,7 +303,7 @@ def _request(c, tables, site, project, request_id):
         fail('Extension belongs to another site', 403)
     if str(row['schedule_id']) != str(project['schedule_id']):
         fail('Extension belongs to another schedule version', 409)
-    if row['kind'] != 'extension':
+    if row['request_type'] != 'extension':
         fail('This endpoint accepts extension requests only')
     return dict(row)
 
@@ -356,7 +356,7 @@ def create_extension(c, tables, site, project, week, actor_id, payload):
     recipient = _uuid(payload['recipient_org_id'])
     if recipient == _uuid(member['organization_id']):
         fail('Recipient organization must differ from the sender organization')
-    organizations = tables['site_organizations']
+    organizations = tables['_participating_organizations']
     if c.execute(select(organizations).where(organizations.c.site_id == _uuid(site['id']),
             organizations.c.organization_id == recipient)).first() is None:
         fail('Recipient organization is not assigned to this site', 403)
@@ -371,8 +371,8 @@ def create_extension(c, tables, site, project, week, actor_id, payload):
         _request(c, tables, site, project, rid)
         context = _context(c, tables, rid)
         same = context and context['requested_week'] == week and context['baseline_start'] == expected_start and context['baseline_end'] == expected_finish
-        same = same and str(existing['task_id']) == str(tid) and str(existing['sender_id']) == str(actor_id)
-        same = same and existing['recipient_org_id'] == recipient and existing['proposed_finish'] == proposed and (existing['reason'] or '') == reason
+        same = same and str(existing['task_id']) == str(tid) and str(existing['requester_id']) == str(actor_id)
+        same = same and existing['to_organization_id'] == recipient and existing['proposed_finish'] == proposed and (existing['reason'] or '') == reason
         if not same:
             fail('Request ID is immutable; use a new request ID', 409)
         return _response(c, tables, site, project, week, rid, True)
@@ -386,10 +386,10 @@ def create_extension(c, tables, site, project, week, actor_id, payload):
     stamp = datetime.now(timezone.utc)
     c.execute(insert(requests).values(id=rid, site_id=_uuid(site['id']),
         schedule_id=_uuid(project['schedule_id']), task_id=tid,
-        sender_id=_uuid(actor_id), sender_org_id=member['organization_id'],
-        recipient_org_id=recipient, kind='extension', summary='Schedule extension: ' + task['task_name'],
+        requester_id=_uuid(actor_id), from_organization_id=member['organization_id'],
+        to_organization_id=recipient, request_type='extension',
         reason=reason, proposed_start=expected_start, proposed_finish=proposed, created_at=stamp))
-    c.execute(insert(contexts).values(request_id=str(rid), site_code=site['code'],
+    insert_state(c, 'workflow_extension_context', dict(request_id=str(rid), site_code=site['code'],
         schedule_id=str(project['schedule_id']), task_id=str(tid), requested_week=week,
         applies_from_week=week, baseline_start=expected_start, baseline_end=expected_finish,
         baseline_digest=_fingerprint(current, events), created_at=stamp.isoformat()))
@@ -401,12 +401,12 @@ def decide_extension(c, tables, site, project, week, request_id, actor_id, paylo
     tables = _resolve(c, tables)
     _required(tables, write=True)
     request = _request(c, tables, site, project, request_id)
-    _member(c, tables, site, actor_id, 'hq', request['recipient_org_id'])
+    _member(c, tables, site, actor_id, 'hq', request['to_organization_id'])
     if not isinstance(payload, dict) or set(payload) - {'outcome', 'reason'} or payload.get('outcome') not in {'accepted', 'rejected'}:
         fail('Decision must supply accepted or rejected outcome and optional reason')
     outcome = payload['outcome']
     reason = _text(payload.get('reason', ''), 'reason', required=outcome == 'rejected')
-    table = tables['change_request_decisions']
+    table = tables['_decisions']
     existing = c.execute(select(table).where(table.c.request_id == request['id'])).mappings().first()
     if existing:
         if existing['outcome'] != outcome or (existing['reason'] or '') != reason or str(existing['decided_by']) != str(actor_id):
@@ -414,10 +414,10 @@ def decide_extension(c, tables, site, project, week, request_id, actor_id, paylo
         return _response(c, tables, site, project, week, request['id'], True)
     if outcome == 'accepted':
         _unchanged(c, tables, site, project, request)
-    c.execute(insert(table).values(request_id=request['id'], site_id=_uuid(site['id']),
-        decided_by=_uuid(actor_id), recipient_org_id=request['recipient_org_id'],
-        outcome=outcome, reason=reason, decided_at=datetime.now(timezone.utc),
-        applied_at=None, applied_by=None))
+    c.execute(insert(tables['task_events']).values(site_id=_uuid(site['id']),
+        schedule_id=_uuid(project['schedule_id']), task_id=request['task_id'], actor_id=_uuid(actor_id),
+        request_id=request['id'], event_type='request_accept' if outcome == 'accepted' else 'request_reject',
+        body=reason, occurred_at=datetime.now(timezone.utc)))
     return _response(c, tables, site, project, week, request['id'])
 
 
@@ -426,8 +426,8 @@ def apply_extension(c, tables, site, project, week, request_id, actor_id):
     tables = _resolve(c, tables)
     _required(tables, write=True)
     request = _request(c, tables, site, project, request_id)
-    _member(c, tables, site, actor_id, 'hq', request['recipient_org_id'])
-    table = tables['change_request_decisions']
+    _member(c, tables, site, actor_id, 'hq', request['to_organization_id'])
+    table = tables['_decisions']
     decision = c.execute(select(table).where(table.c.request_id == request['id'])).mappings().first()
     if not decision or decision['outcome'] != 'accepted':
         fail('Only a headquarters-accepted extension can be applied', 409)
@@ -435,5 +435,7 @@ def apply_extension(c, tables, site, project, week, request_id, actor_id):
         return _response(c, tables, site, project, week, request['id'], True)
     _unchanged(c, tables, site, project, request)
     stamp = max(datetime.now(timezone.utc), _instant(decision['decided_at']))
-    c.execute(update(table).where(table.c.request_id == request['id']).values(applied_at=stamp, applied_by=_uuid(actor_id)))
+    c.execute(insert(tables['task_events']).values(site_id=_uuid(site['id']),
+        schedule_id=_uuid(project['schedule_id']), task_id=request['task_id'], actor_id=_uuid(actor_id),
+        request_id=request['id'], event_type='schedule_apply', occurred_at=stamp))
     return _response(c, tables, site, project, week, request['id'])

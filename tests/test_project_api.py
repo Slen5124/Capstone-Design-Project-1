@@ -39,13 +39,15 @@ def api(tmp_path):
     table(m,'change_requests',id=Uuid,site_id=Uuid,schedule_id=Uuid,task_id=Uuid,requester_id=Uuid,from_organization_id=Uuid,to_organization_id=Uuid,request_type=String,proposed_start=Date,proposed_finish=Date,proposed_work=String,reason=String,status=String,created_at=DateTime(timezone=True))
     table(m,'agent_reports',id=Uuid,site_id=Uuid,schedule_id=Uuid,period_start=Date,period_finish=Date,revision=Integer,status=String,report_file_id=Uuid,generated_at=DateTime(timezone=True),approved_by=Uuid,approved_at=DateTime(timezone=True),provenance=JSON)
     engine=create_engine('sqlite://',poolclass=StaticPool,connect_args={'check_same_thread':False})
+    from schema_support import enrich
+    enrich(m)
     m.create_all(engine)
     ids={k:uuid4() for k in ['site','other','schedule','task','hq','field','viewer','hqorg','fieldorg','photo','otherphoto','daily','location']}
     identities=[]
     for role in ['hq','field','viewer']:
         identities.append({'token_sha256':hashlib.sha256(('test-'+role).encode()).hexdigest(),'user_id':str(ids[role]),'organization_id':str(ids['hqorg' if role=='hq' else 'fieldorg'])})
     for kind in ['vision','agent']:
-        identities.append({'token_sha256':hashlib.sha256(('test-'+kind).encode()).hexdigest(),'kind':kind,'site_ids':[str(ids['site'])]})
+        identities.append({'token_sha256':hashlib.sha256(('test-'+kind).encode()).hexdigest(),'kind':kind,'site_ids':[str(ids['site'])], 'scopes':sorted(__import__('project_service').SERVICE_SCOPES[kind])})
     now=datetime(2025,2,20,9,tzinfo=timezone.utc)
     with engine.begin() as c:
         for key,code in [('site','brea'),('other','other')]:
@@ -97,7 +99,7 @@ def test_auth_membership_and_field_week(api):
 
 def test_progress_default_partial_validation_and_site_files(api):
     c,ids,_,_,_=api
-    assert submit(c,ids,progress_percent=75).status_code==422
+    assert submit(c,ids,progress_percent=75).status_code==201  # Current operating API permits a partial update without narrative.
     assert submit(c,ids,progress_percent=101).status_code==422
     assert submit(c,ids,photo_file_ids=[str(ids['otherphoto'])]).status_code==404
     result=submit(c,ids)

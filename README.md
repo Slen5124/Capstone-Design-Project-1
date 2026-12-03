@@ -15,6 +15,10 @@
 
 등록 기기의 HTTPS 인증 코드·회수 절차와 기존 갤럭시 설치 안내는 [웹 기기 인증 운영 안내](deploy/device-auth/OPERATIONS.md)를 따른다. 웹 IP 우회는 제거했으며 신규 Android 하드웨어 키·서버측 증명 등록은 아직 구현 전이다.
 
+## API 기준과 전체 코드
+
+업무 API는 AWS 운영의 최신 기능을 기준으로 `src/backend` 한 곳에 통합했습니다. 포털·워커·CI가 같은 구현을 사용하며 Python 전체 시험도 한 프로세스에서 실행합니다.
+
 ## 전체 코드와 개발 실행
 
 API·DB, 현재 FE·로그인, Vision·보고서 워커와 배포 도구를 포함한 [전체 프로젝트 안내](docs/public/PROJECT_GUIDE.md)를 참고하세요. 자동 검증 범위와 미확인 항목은 [공개 검증 기록](docs/public/RELEASE_CHECKS.md)에 정리했습니다. 운영 비밀 설정·모델 가중치·고객 원본 자료는 별도로 관리합니다. Git push만으로 AWS에 배포되지는 않습니다.

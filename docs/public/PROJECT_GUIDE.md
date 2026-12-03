@@ -1,11 +1,10 @@
 # 전체 프로젝트 코드 안내
 
-기준일: 2026-12-03. 프로젝트 소스를 네 묶음으로 공개했다. 운영 서버의 API·포털·FE·워커 코드를 읽기로 비교했고, 기존 로컬 코드와 다른 경우 현재 운영 모듈을 공개 기준으로 삼았다. 설치 경로·기본 현장과 공개 주소는 설정으로 분리했다. 기존 작업 폴더와 Git index는 보존했다.
+기준일: 2026-12-03. 프로젝트 소스를 네 묶음으로 공개했다. 운영 서버의 API·포털·FE·워커 코드를 읽기로 비교했고, 기존 로컬 코드와 다른 경우 현재 운영 모듈을 공개 기준으로 삼았다. 설치 경로·기본 현장과 공개 주소는 설정으로 분리했다. 기존 작업과 Git index를 보존하고 업무 API 구현을 src/backend 하나로 통합했다.
 
 | 위치 | 역할 |
 | --- | --- |
-| `src/backend` | 기존 main의 Copilot·주간 보고서 API. 운영 사본으로 덮어쓰지 않고 보존 |
-| `src/runtime_api` | FastAPI, 현장·장소·작업·권한, 파일, Vision 기록, 승인/반려, 보고서, Copilot, SQL migration001–015 |
+| `src/backend` | FastAPI, 현장·장소·작업·권한, 파일, Vision 기록, 승인/반려, 보고서, Copilot, SQL migration001–015 |
 | `src/portal` | 로그인·계정 승인·세션·현장별 gateway·CSRF·공개 origin 검증 |
 | `frontend` | 본사/현장 UI, 간트, 지도, 사진 캐시·사전 읽기, 승인/반려·재제출, 종료 매장, 보고서 |
 | `src/vision` | 폴더 입력, 날짜·장소·작업 연결, 시간별 표본, 추론 API 연결, 품질/대표사진 선택, 보존 작업 |
@@ -15,7 +14,7 @@
 
 ## 개발 실행
 
-Python3.11와 Node.js가 필요하다. Python은 가상환경에서 `python -m pip install -r requirements-dev.txt`; 프런트엔드는 `cd frontend` 후 `npm run build`와 `npm test`를 사용한다. `npm start`는 loopback 정적 미리보기이며 인증된 서비스가 아니다. Python 검증은 저장소 root에서 `python -m pytest -q tests --ignore=tests/runtime`와 별도 프로세스의 `python -m pytest -q tests/runtime`를 실행한다.
+Python3.11와 Node.js가 필요하다. Python은 가상환경에서 `python -m pip install -r requirements-dev.txt`; 프런트엔드는 `cd frontend` 후 `npm run build`와 `npm test`를 사용한다. `npm start`는 loopback 정적 미리보기이며 인증된 서비스가 아니다. Python 검증은 저장소 root에서 `python -m pytest -q tests`를 실행한다.
 
 애플리케이션은 환경변수·보호된 private config에서 실제 DB URL, 계정/서비스 토큰, 스토리지 경로, 허용 origin, 현장·모델 매핑을 제공해야 한다. `project_app:create_app`은 스키마를 만들지 않는다. 실제 운영 환경을 이 저장소에서 자동으로 복제하거나 공개하지 않는다. 포털의 `ALO_PROJECT_HOME`, `ALO_FRONTEND_ROOT`, 기본 현장 설정과 DB 경로를 대상 환경에 맞춘다.
 
@@ -31,10 +30,10 @@ Python3.11와 Node.js가 필요하다. Python은 가상환경에서 `python -m p
 
 ## 배포와 검증 한계
 
-Git push는 AWS 배포가 아니다. 이번 공개는 AWS 설정·서비스·DB·방화벽·계정을 변경하지 않는다. systemd 예시는 자동 enable하지 않으며, 실제 비밀 설정·매핑·모델 파일과 검증된 migration 절차가 필요하다. Linux 권한, 실제 사진 추론 정확도, 외부 GPU/카메라, 24시간 부하, 모바일 인증은 자동 단위시험으로 보장하지 않는다. 현재 공개 검증 결과는 `RELEASE_CHECKS.md`에 별도로 기록한다.
+Git push는 AWS 배포가 아니다. AWS API 코드는 별도 대조·백업·사전 검증을 거쳐 반영한다. DB·방화벽·계정·모델과 비밀 설정은 변경하지 않는다. systemd 예시는 자동 enable하지 않으며, 실제 비밀 설정·매핑·모델 파일과 검증된 migration 절차가 필요하다. Linux 권한, 실제 사진 추론 정확도, 외부 GPU/카메라, 24시간 부하, 모바일 인증은 자동 단위시험으로 보장하지 않는다. 현재 공개 검증 결과는 `RELEASE_CHECKS.md`에 별도로 기록한다.
 
-## 서로 다른 API 버전
+## API 기준과 실행
 
-기존 main은 Copilot/주간 보고서 개발이 더 진행된 부분이 있고, AWS는 Vision/현장 흐름이 별도로 반영된 상태다. 공통 모듈명이 같아 한 Python 프로세스에서 섞지 않는다. 기존 `src/backend`와 현재 운영 `src/runtime_api`를 별도 경로로 보존했다. 통합 완료를 주장하지 않으며 둘을 같은 PYTHONPATH에 넣지 않는다. 포털 운영 entrypoint는 `runtime_api`를 선택한다. 두 API 계열의 후속 통합은 별도 검토 작업이다.
+API 구현은 `src/backend` 하나다. AWS 운영의 Vision·현장 권한·파일·보고서 처리를 기준으로 정리했으며 기존 추가 Copilot/주간 보고서는 같은 앱에서 명시적인 기능 설정으로 연결한다. Python 검증은 `python -m pytest -q tests` 한 번으로 실행한다. 포털·워커·CI도 같은 모듈을 사용한다.
 
-Windows 브라우저 인증서 자동 선택 도구의 `-Origin`에는 본인 서비스의 실제 HTTPS origin을 명시한다. 예제 기본 주소는 접근 권한을 주지 않는 `.invalid` 주소다. 전체 권한은 기기 인증 뒤에도 계정/현장 범위로 검사한다. 운영 사본의 빈 `COPILOT_TASK_ALIASES.json`은 개인정보 없는 초기값이며 현장별 별칭은 별도 검토해 채운다.
+Windows 브라우저 인증서 자동 선택 도구의 `-Origin`에는 본인 서비스의 실제 HTTPS origin을 명시한다. 예제 기본 주소는 접근 권한을 주지 않는 `.invalid` 주소다. 전체 권한은 기기 인증 뒤에도 계정/현장 범위로 검사한다.

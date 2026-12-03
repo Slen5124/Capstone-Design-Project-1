@@ -15,11 +15,9 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 import httpx
 from pypdf import PdfReader
-from report_renderer import render_report
+from reporting.report_renderer import render_report
+from reporting.report_worker import CONTRACT, TEMPLATE, GENERATOR
 
-CONTRACT = 'alo-report-input/2'
-TEMPLATE = 'aloha-weekly-renderer-v1'
-GENERATOR = 'alo-formatted-worker/20'
 
 
 def digest(value):

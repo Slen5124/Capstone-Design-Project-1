@@ -39,8 +39,12 @@ def create_router(s):
         return [e for e in s.events(c, ctx) if e['request_id'] == request_id]
 
     def output(c, ctx, item):
-        return {**item, 'task_name': ctx['task']['task_name'], 'source_task_id': ctx['task']['source_task_id'],
-                'messages': [s.public_event(c, ctx, e) for e in request_events(c, ctx, item['id'])],
+        from project_fixture_copy import is_fixture_event, request_reason
+        events = request_events(c, ctx, item['id'])
+        fixture = any(is_fixture_event(e) and e['details'].get('kind') == 'request_opened' for e in events)
+        return {**item, 'reason': request_reason(item.get('reason'), ctx['task']['task_name'], fixture=fixture),
+                'task_name': ctx['task']['task_name'], 'source_task_id': ctx['task']['source_task_id'],
+                'messages': [s.public_event(c, ctx, e) for e in events],
                 'can_decide': item['status'] == 'pending' and ctx['organization_id'] == item['to_organization_id']}
 
     @router.get(root + '/change-requests', summary='양사 간 변경 요청과 답변 대기 목록')
@@ -55,8 +59,19 @@ def create_router(s):
                 if status not in {'pending', 'accepted', 'rejected', 'applied'}:
                     fail(422, '지원하지 않는 요청 상태입니다.')
                 query = query.where(t.c.status == status)
-            return {'items': [dict(r) for r in c.execute(query.order_by(t.c.created_at.desc(), t.c.id)
-                                  .limit(limit).offset(offset)).mappings()]}
+            rows = [dict(r) for r in c.execute(query.order_by(t.c.created_at.desc(), t.c.id)
+                                  .limit(limit).offset(offset)).mappings()]
+            from project_fixture_copy import FIXTURE_BATCHES, request_reason
+            fixture_ids = set()
+            if rows:
+                events = s.table('task_events')
+                fixture_ids = set(c.execute(select(events.c.request_id).distinct().where(
+                    events.c.site_id == ctx['site']['id'], events.c.schedule_id == schedule_id,
+                    events.c.request_id.in_([row['id'] for row in rows]), events.c.event_type == 'message',
+                    events.c.details['kind'].as_string() == 'request_opened',
+                    events.c.details['fixture_batch'].as_string().in_(FIXTURE_BATCHES))).scalars())
+            return {'items': [{**row, 'reason': request_reason(row.get('reason'), row['task_name'],
+                              fixture=row['id'] in fixture_ids)} for row in rows]}
 
     @router.post(root + '/tasks/{task_id}/change-requests', status_code=201, summary='일정·기간·작업 변경 요청과 첨부 등록')
     def create(site_code: str, schedule_id: UUID, task_id: UUID, payload: ChangeRequest,
@@ -121,6 +136,8 @@ def create_router(s):
             ctx, item = lookup(c, site_code, schedule_id, request_id, actor, lock=True)
             if ctx['organization_id'] != item['to_organization_id']:
                 fail(403, '수신 회사만 요청을 결정할 수 있습니다.')
+            if item['request_type'] in {'extension', 'schedule'} and ctx['role'] != 'hq':
+                fail(403, '일정 변경은 수신 회사의 본사 담당자가 승인해야 합니다.')
             fingerprint = digest({'request_id': str(request_id), **payload.model_dump(mode='json')})
             if s.replay(c, ctx, payload.id, fingerprint):
                 return output(c, ctx, item)

@@ -69,7 +69,8 @@ def schema():
     table('model_versions', dict(id=Uuid, model_type=String, version=String, backbone=String, gt_dataset_id=Uuid,
         weights_file_id=Uuid, config_file_id=Uuid, classes_file_id=Uuid, metrics_file_id=Uuid, trained_at=DateTime,
         code_version=String, library_versions=JSON, description=String, created_at=DateTime))
-    return meta
+    from schema_support import enrich
+    return enrich(meta)
 
 
 class Fixture:
@@ -92,7 +93,8 @@ class Fixture:
             identities.append({'token_sha256': self.hash(self.tokens[role].encode()), 'user_id': str(user), 'organization_id': str(org)})
         for key in ('vision', 'agent', 'agent2', 'other'):
             identities.append({'token_sha256': self.hash(self.tokens[key].encode()), 'kind': 'vision' if key == 'vision' else 'agent',
-                               'site_ids': [str(self.other_site if key == 'other' else self.site)]})
+                               'site_ids': [str(self.other_site if key == 'other' else self.site)],
+                               'scopes': sorted(__import__('project_service').SERVICE_SCOPES['vision' if key == 'vision' else 'agent'])})
         self.add('sites', id=self.site, code=self.code, name='Example project', address='Example address',
                  timezone='America/Los_Angeles', created_at=self.now)
         self.add('sites', id=self.other_site, code='test-other', name='Other site', timezone='America/Los_Angeles', created_at=self.now)

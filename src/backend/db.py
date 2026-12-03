@@ -1,22 +1,11 @@
 import os
+from sqlalchemy import create_engine
 
-from sqlalchemy import MetaData, Table, URL, create_engine
+# 개인별 비밀 저장소에서 개발용 연결 값을 제공한다.
+engine = create_engine(os.environ["ALO_DATABASE_URL"], pool_pre_ping=True)
 
-
-engine = create_engine(
-    URL.create(
-        "postgresql+psycopg",
-        username="alo_app",
-        password=os.environ["DB_PASSWORD"],
-        host="127.0.0.1",
-        port=5432,
-        database="alo_db",
-    ),
-    pool_pre_ping=True,
-    connect_args={"connect_timeout": 5},
-)
-metadata = MetaData()
-
+from sqlalchemy import MetaData, Table
+metadata=MetaData()
 
 def load_tables(connection):
     # Reuse the installed schema; this never creates or alters tables.

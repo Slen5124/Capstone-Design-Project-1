@@ -10,5 +10,3 @@ numpy>=1.26,<2
 -r src/backend/requirements.txt
 -r src/reporting/requirements.txt
 -r deploy/device-auth/requirements-checks.txt
-
--r src/runtime_api/requirements.txt
