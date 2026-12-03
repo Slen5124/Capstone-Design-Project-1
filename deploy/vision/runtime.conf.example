@@ -1,0 +1,5 @@
+# Runtime settings only. The internal model API key is loaded as a systemd credential.
+VISION_DATA_DIR=/var/lib/alo-vision/runtime
+VISION_MAX_UPLOAD_MB=20
+VISION_MAX_IMAGE_PIXELS=25000000
+VISION_SAVE_CONFIDENCE=0

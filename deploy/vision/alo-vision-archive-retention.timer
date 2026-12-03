@@ -1,0 +1,11 @@
+[Unit]
+Description=Check expired nonselected vision archives hourly
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+Persistent=true
+Unit=alo-vision-archive-retention.service
+
+[Install]
+WantedBy=timers.target

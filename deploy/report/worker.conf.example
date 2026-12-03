@@ -1,0 +1,5 @@
+# Copy to /etc/alo-report/worker.conf without adding secrets.
+# The API token is supplied only by the systemd LoadCredential directive.
+ALO_PROJECT_API_BASE=http://127.0.0.1:8002
+ALO_REPORT_SITE_CODES=brea,las-vegas
+ALO_REPORT_POLL_SECONDS=60

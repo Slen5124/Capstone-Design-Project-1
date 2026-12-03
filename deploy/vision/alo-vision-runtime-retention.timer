@@ -1,0 +1,12 @@
+[Unit]
+Description=Run ALOHA generated Vision runtime retention hourly
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+AccuracySec=1min
+Persistent=true
+Unit=alo-vision-runtime-retention.service
+
+[Install]
+WantedBy=timers.target

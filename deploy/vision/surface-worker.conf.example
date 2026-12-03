@@ -1,0 +1,4 @@
+# Project API and runtime URLs are loopback-only. Both credentials are systemd-loaded.
+ALO_VISION_SITE_CODES=
+ALO_VISION_POLL_SECONDS=60
+ALO_VISION_RUNTIME_TIMEOUT_SECONDS=120

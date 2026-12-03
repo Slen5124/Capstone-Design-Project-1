@@ -1,0 +1,24 @@
+[Unit]
+Description=ALOHA continuous schedule PDF extraction harness
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=alo-api
+Group=alo-api
+WorkingDirectory=/home/ubuntu/alo-backend/project-api/current/api
+ExecStart=/home/ubuntu/alo-backend/project-api/venv/bin/python /home/ubuntu/alo-backend/project-api/current/api/project_schedule_worker.py
+Restart=on-failure
+RestartSec=10
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu/alo-data
+MemoryMax=700M
+TasksMax=32
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

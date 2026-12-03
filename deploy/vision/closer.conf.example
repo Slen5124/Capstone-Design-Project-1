@@ -1,0 +1,3 @@
+# Copy to /etc/alo-vision/closer.conf after the site codes are approved.
+# Use a separate site-scoped token in /etc/alo-vision/closer.token.
+ALO_VISION_SITE_CODES=

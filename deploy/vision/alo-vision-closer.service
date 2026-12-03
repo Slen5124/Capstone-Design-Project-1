@@ -1,0 +1,35 @@
+[Unit]
+Description=ALOHA model-free daily Vision closer
+After=network-online.target alo-project-api.service
+Wants=network-online.target
+ConditionPathExists=/etc/alo-vision/closer.token
+ConditionPathExists=/etc/alo-vision/closer.conf
+
+[Service]
+Type=oneshot
+User=alo-vision
+Group=alo-vision
+WorkingDirectory=/opt/alo-vision/app
+EnvironmentFile=/etc/alo-vision/closer.conf
+Environment=PYTHONPATH=/opt/alo-vision/app
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+Environment=ALO_VISION_API_BASE=http://127.0.0.1:8002
+LoadCredential=api-token:/etc/alo-vision/closer.token
+ExecStart=/opt/alo-vision/venv/bin/python -m project_daily_closer
+UMask=0077
+MemoryMax=512M
+TasksMax=16
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost

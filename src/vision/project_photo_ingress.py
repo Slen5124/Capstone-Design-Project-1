@@ -473,6 +473,8 @@ class PhotoIngress:
         self.clock=clock
         self.min_free_bytes=min_free_bytes
         self._profile_checks={}
+        if self.spool_root.is_symlink():
+            raise ProfileBlocked('archive_spool_symlink')
         for directory in (self.inbox_root,self.spool_root,self.ledger_path.parent):
             directory.mkdir(parents=True,exist_ok=True,mode=0o700)
         os.chmod(self.spool_root,0o700)
@@ -793,8 +795,98 @@ class PhotoIngress:
         except (ConnectionError,TimeoutError):
             return self._transient_failure(row,'network_error')
 
+    def archive_photo(self, profile, source):
+        """Archive a stable input independently of API intake; return its manifest or None."""
+        if profile not in self.profiles or not profile.get('enabled'):
+            raise ProfileBlocked('archive_profile_unconfirmed')
+        source=Path(source)
+        folder=self.inbox_root/profile['site_code']/profile['view_key']
+        if (self.inbox_root.is_symlink() or folder.parent.is_symlink() or folder.is_symlink()
+                or not _source_is_inside(source,self.inbox_root,folder)
+                or source.suffix.lower() not in SUPPORTED_SUFFIXES or source.name.startswith('.')):
+            raise PermanentInputError('unsafe_archive_source')
+        captured=datetime.fromisoformat(parse_captured_at(source.name,profile))
+        info=source.stat(follow_symlinks=False)
+        if (self._now().timestamp()-info.st_mtime < int(profile.get('stable_seconds',300))
+                or captured.astimezone(timezone.utc)>self._now().astimezone(timezone.utc)):
+            return None
+        if self.spool_root.is_symlink():
+            raise OSError('archive spool symlink')
+        archive=self.spool_root
+        for part in ('daily-archive',profile['site_code'],profile['view_key'],captured.date().isoformat()):
+            archive=archive/part
+            if archive.is_symlink():
+                raise OSError('archive path symlink')
+            archive.mkdir(exist_ok=True,mode=0o700)
+            if archive.is_symlink() or not archive.resolve().is_relative_to(self.spool_root.resolve()):
+                raise OSError('unsafe archive path')
+        lock_path=self.spool_root/'daily-archive.lock'
+        if lock_path.is_symlink():
+            raise OSError('archive lock symlink')
+        lock=_acquire_process_lock(lock_path)
+        temp=archive/('.snapshot-'+uuid4().hex)
+        manifest=archive/'manifest.json'
+        manifest_temp=archive/('.manifest-'+uuid4().hex)
+        try:
+            previous=None
+            if manifest.is_symlink():
+                raise OSError('archive manifest symlink')
+            if manifest.exists():
+                try:
+                    previous=json.loads(manifest.read_text(encoding='utf-8'))
+                    old_name=previous['filename']
+                    old=archive/old_name
+                    old_time=datetime.fromisoformat(previous['captured_at'])
+                    if (not re.fullmatch(r'[0-9a-f]{64}\.(?:jpg|png|webp)',old_name)
+                            or old.is_symlink() or not old.is_file() or old_time.utcoffset() is None
+                            or previous['site_code']!=profile['site_code'] or previous['view_key']!=profile['view_key']
+                            or previous['observation_date']!=captured.date().isoformat()
+                            or old.stat().st_size!=previous['size_bytes']
+                            or old_name.split('.')[0]!=previous['sha256']
+                            or _source_sha256(old)!=previous['sha256']):
+                        raise ValueError('invalid archive manifest')
+                except (KeyError, TypeError, ValueError, UnicodeError) as exc:
+                    raise OSError('invalid archive manifest') from exc
+                if captured <= old_time:
+                    for orphan in archive.iterdir():
+                        if (orphan.name!=old_name and re.fullmatch(r'[0-9a-f]{64}\.(?:jpg|png|webp)',orphan.name)
+                                and not orphan.is_symlink() and orphan.is_file()):
+                            orphan.unlink(missing_ok=True)
+                    return previous
+            free=shutil.disk_usage(self.spool_root).free
+            if free < self.min_free_bytes + info.st_size:
+                raise OSError(errno.ENOSPC,'Insufficient space for daily archive.')
+            sha,size=_snapshot(source,temp,free_bytes=free,min_free_bytes=self.min_free_bytes)
+            filename=sha+SUPPORTED_SUFFIXES[source.suffix.lower()]
+            final=archive/filename
+            if final.is_symlink():
+                raise OSError('archive photo symlink')
+            os.replace(temp,final)
+            result={'site_code':profile['site_code'],'view_key':profile['view_key'],
+                    'observation_date':captured.date().isoformat(),'captured_at':captured.isoformat(),
+                    'source_filename':source.name,'filename':filename,'sha256':sha,'size_bytes':size}
+            with open(manifest_temp,'x',encoding='utf-8') as out:
+                os.chmod(manifest_temp,0o600)
+                json.dump(result,out,ensure_ascii=False,sort_keys=True)
+                out.flush(); os.fsync(out.fileno())
+            os.replace(manifest_temp,manifest)
+            if os.name!='nt':
+                fd=os.open(archive,os.O_RDONLY|getattr(os,'O_DIRECTORY',0))
+                try: os.fsync(fd)
+                finally: os.close(fd)
+            for old in archive.iterdir():
+                if (old.name!=filename and re.fullmatch(r'[0-9a-f]{64}\.(?:jpg|png|webp)',old.name)
+                        and not old.is_symlink() and old.is_file()):
+                    old.unlink(missing_ok=True)
+            return result
+        finally:
+            temp.unlink(missing_ok=True)
+            manifest_temp.unlink(missing_ok=True)
+            lock.close()
+
     def run_once(self):
         summary={key:0 for key in ('enqueued','blocked','rejected','retry_wait','skipped','disk_full')}
+        summary['archive_failures']=0
         routed=route_flat_inbox(self.inbox_root,self.profiles,now=self._now())
         summary.update(flat_routed=routed['routed'],flat_skipped=routed['skipped'],
                        flat_conflicts=routed['conflicts'])
@@ -814,6 +906,37 @@ class PhotoIngress:
                      not source.name.startswith('.') and not source.name.endswith('.part')]
             if not sources:
                 continue
+            archive_days={}
+            now=self._now()
+            for source in sources:
+                try:
+                    if source.suffix.lower() not in SUPPORTED_SUFFIXES:
+                        continue
+                    captured=datetime.fromisoformat(parse_captured_at(source.name,profile))
+                    info=source.stat(follow_symlinks=False)
+                    if (not stat.S_ISREG(info.st_mode) or
+                            now.timestamp()-info.st_mtime<int(profile.get('stable_seconds',300)) or
+                            captured.astimezone(timezone.utc)>now.astimezone(timezone.utc)):
+                        continue
+                    key=captured.date()
+                    previous=archive_days.get(key)
+                    if previous is None or (captured,source.name)>(previous[0],previous[1].name):
+                        archive_days[key]=(captured,source)
+                except ValueError:
+                    # Leave malformed inputs to the normal intake path.
+                    continue
+                except OSError as exc:
+                    summary['archive_failures']+=1
+                    LOG.warning('daily_archive_deferred site=%s source=%s error=%s',
+                                profile['site_code'],source.name,type(exc).__name__)
+                    continue
+            for _,source in (archive_days[key] for key in sorted(archive_days)):
+                try:
+                    self.archive_photo(profile,source)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    summary['archive_failures']+=1
+                    LOG.warning('daily_archive_deferred site=%s source=%s error=%s',
+                                profile['site_code'],source.name,type(exc).__name__)
             if profile.get('hourly_sampling'):
                 samples=[]
                 unsampled=[]

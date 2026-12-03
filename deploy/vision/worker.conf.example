@@ -1,0 +1,5 @@
+# Copy to /etc/alo-vision/worker.conf only after the five site IDs/codes are approved.
+# Keep this file free of credentials; API token is provided with systemd LoadCredential.
+ALO_VISION_SITE_CODES=
+ALO_VISION_POLL_SECONDS=60
+ALO_VISION_INFERENCE_TIMEOUT_SECONDS=120
