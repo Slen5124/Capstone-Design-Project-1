@@ -13,7 +13,7 @@
 | `config/model.json` | 1024×576 입력, 8개 의미 분할 클래스와 8개 설치 상태 클래스 설정 |
 | `package_manifest.json`, `provenance/model_manifest.json` | 파일 경로와 SHA-256 확인 |
 
-기존에 받은 ZIP을 사용한다. 압축을 푼 뒤 `START_HERE_ko.txt`의 환경에서 `python verify_package.py`로 파일을 확인한다. 모델·인코더 파일과 해시 목록은 기존 팀 전달본을 사용한다. 저장소의 일일 워커도 패키지와 체크포인트 해시를 검사한다. [일일 워커 구현](../../src/vision/project_daily_worker.py)
+압축을 푼 뒤 `START_HERE_ko.txt`에 따라 환경을 준비하고 `python verify_package.py`로 위 파일을 확인한다. 운영 워커와 배포 설정은 [전체 프로젝트 안내](PROJECT_GUIDE.md)를 따른다.
 
 평가 항목은 [5도시 통합 모델 평가](VISION_MODEL_EVALUATION.md), 직접 추론과 일일·주간 결과 형식은 [Vision 파일명과 결과 계약](../api/VISION_RESULT_CONTRACTS.md)을 참조한다.
 
