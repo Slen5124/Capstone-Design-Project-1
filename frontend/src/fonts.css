@@ -1,0 +1,5 @@
+/* Pretendard © 2023 Kil Hyung-jin. SIL OFL 1.1: /brand/LICENSE */
+@font-face{font-family:'Pretendard Variable';src:url('/brand/PretendardVariable.woff2?v=9599f12fd42f') format('woff2');font-weight:45 920;font-style:normal;font-display:swap}
+:root{--font-ui:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif}
+/* Older views use font shorthands for numbers and labels; keep one UI family. */
+html body,html body *{font-family:var(--font-ui)!important}

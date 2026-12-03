@@ -1,0 +1,11 @@
+{
+  "name": "aloha-project-web",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node tests/run.cjs",
+    "prestart": "node build.cjs",
+    "start": "node server.cjs"
+  }
+}
