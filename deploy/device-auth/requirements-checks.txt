@@ -1,0 +1,2 @@
+# Certificate inspection checks; Python 3.11.
+cryptography==50.0.2

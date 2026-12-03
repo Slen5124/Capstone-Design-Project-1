@@ -263,3 +263,8 @@ aws/access/alo-8gb-v2-known_hosts
 .codex-build/
 *.safetensors
 *.engine
+
+# Private device bundles and installation passwords
+*.p12
+*.pfx
+*설치암호*
