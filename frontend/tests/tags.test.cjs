@@ -1,0 +1,15 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path'),root=path.resolve(__dirname,'..');let saved='';const c={window:{},Date,JSON,structuredClone,crypto:require('node:crypto').webcrypto,localStorage:{getItem:()=>saved||null,setItem:(k,v)=>saved=v,removeItem:()=>saved=''}};vm.createContext(c);for(const file of ['assets/demo-data.js','src/store.js','src/task-details.js'])vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),c);const a=c.window.ALOHA,d=c.window.TaskDetails;
+const count=key=>a.weekTasks(7).filter(t=>d.status(a.taskInfo(t.id)).key===key).length;
+assert.equal(count('confirmed'),3);assert.equal(count('request'),1);assert.equal(count('planned'),2);assert.equal(count('observation'),1);assert.equal(count('extension'),1);assert.equal(count('late'),1);assert.equal(count('rejected'),0);
+a.accept('39');assert.equal(count('request'),0);assert.equal(count('confirmed'),4);a.reject('45','분석 구간 보완 필요');assert.equal(count('rejected'),1);assert.equal(d.status(a.taskInfo('45')).label,'반려');
+assert.equal(a.taskInfo('45').reviewSource,'observation');
+assert.equal(a.taskInfo('43').reviewSource,'observation');
+assert.equal(a.taskInfo('40').reviewSource,'field');
+a.classify('43','FIXTURE');
+assert.equal(a.taskInfo('43').reviewSource,'field');
+a.submit('45',{photo:c.window.ALOHA_DATA.photos.wallAfter,report:'현장 확인',completed:false});
+assert.equal(a.taskInfo('45').reviewSource,'field');
+assert.equal(d.status(a.taskInfo('45')).key,'pending');
+a.accept('45');
+assert.equal(d.status(a.taskInfo('45')).key,'accepted');
+console.log('PASS: distinct status groups and request → confirmed / observation → rejected transitions');

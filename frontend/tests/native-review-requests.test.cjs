@@ -1,0 +1,20 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const AWSView=require('../src/aws-view-model.js'),AlohaTaskSummary=require('../src/task-summary.js');
+const source=fs.readFileSync(path.join(__dirname,'../src/pages/aws-native.js'),'utf8');
+const requestTask={id:'lv-request',status:'confirmed'},doneTask={id:'lv-done',status:'confirmed'},reviewTask={id:'lv-review',status:'review_pending'};
+const requests=[{task_id:requestTask.id,status:'pending',request_type:'extension'}];
+const tag=source.match(/^  const tag=.*$/m)[0],counts=source.match(/^    const counts=Object.fromEntries.*$/m)[0],rows=source.match(/^    const rows=base.filter.*$/m)[0];
+const context={AWSView,requests,all:[requestTask,doneTask,reviewTask],base:[requestTask,doneTask,reviewTask],filter:'review',esc:String,requestTask};
+vm.runInNewContext(tag+'\n'+counts+'\n'+rows+'\nglobalThis.result={tag:tag(requestTask),counts,ids:rows.map(t=>t.id)};',context);
+assert.match(context.result.tag,/class="tag group-review"/,'pending request must use the same review group as its label');
+assert.equal(context.result.counts.review,2,'request-backed tasks participate in review filter counts');
+assert.equal(context.result.counts.done,1,'a pending request must not disappear inside the done group');
+assert.deepEqual([...context.result.ids],['lv-request','lv-review'],'review group includes request-backed confirmed tasks');
+const otherStore=source.slice(source.indexOf('  function renderOtherStore('));
+const displayed=otherStore.match(/^    const displayed=entries.map.*$/m)[0],totals=otherStore.match(/^    const totals=document.querySelectorAll.*$/m)[0];
+const metrics=[{},{},{}],storeContext={AlohaTaskSummary,chosenSite:'las-vegas',entries:[{id:'brea'},{id:'las-vegas'}],connected:true,c:{all:[requestTask,doneTask],requests,canReadRequests:true},
+  pending:t=>AlohaTaskSummary.pending(t,[{task_id:'brea-request',status:'pending'}]),document:{querySelectorAll:()=>metrics},AWSMap:{draw(){}}};
+vm.runInNewContext(displayed+'\n'+totals+'\nglobalThis.result=displayed;',storeContext);
+assert.equal(storeContext.result.find(s=>s.id==='las-vegas').count,1,'store map uses that store’s requests');
+assert.equal(metrics[1].textContent,1,'store metric does not use another store’s request collection');
+console.log('PASS: request-backed task tags, review filters and other-store metrics use the matching request context');

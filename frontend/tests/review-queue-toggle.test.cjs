@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(process.argv[2]||path.join(__dirname,'../src/pages/aws-native.js'),'utf8');
+const a=source.indexOf('  function bindReviewQueueToggle(){'),b=source.indexOf('  function renderReview(){',a);
+assert.ok(a>=0&&b>a,'review list toggle binding must exist');
+const classes=new Set(),panel={classList:{contains:n=>classes.has(n),toggle:n=>classes.has(n)?classes.delete(n):classes.add(n)}};
+const queue={hidden:false,id:''},detail={selected:'task-36',photo:'existing-photo'},nodes={'.review':panel,'.queue':queue};let insertions=0;
+const createButton=()=>({attributes:{},dataset:{},setAttribute(k,v){this.attributes[k]=v}});
+nodes['.review-heading-line']={insertAdjacentHTML(position,html){assert.equal(position,'afterbegin');assert.match(html,/<svg/);nodes['#review-queue-toggle']=createButton();insertions++}};
+const context={$:s=>nodes[s]||null};vm.createContext(context);vm.runInContext(source.slice(a,b),context);
+context.bindReviewQueueToggle();let button=nodes['#review-queue-toggle'];
+assert.equal(button.attributes['aria-expanded'],'true');assert.equal(queue.hidden,false);assert.equal(button.attributes['aria-controls'],queue.id);
+button.onclick();assert.equal(queue.hidden,true);assert.equal(button.attributes['aria-expanded'],'false');assert.equal(button.attributes['aria-label'],'작업 목록 펼치기');assert.ok(classes.has('review-queue-collapsed'));
+assert.deepEqual(detail,{selected:'task-36',photo:'existing-photo'});
+context.bindReviewQueueToggle();assert.equal(insertions,1,'rebinding cannot duplicate the button');assert.equal(queue.hidden,true);
+delete nodes['#review-queue-toggle'];context.bindReviewQueueToggle();button=nodes['#review-queue-toggle'];assert.equal(queue.hidden,true,'filter rerender preserves collapsed state');
+button.onclick();assert.equal(queue.hidden,false);assert.equal(button.attributes['aria-expanded'],'true');assert.equal(button.attributes['aria-label'],'작업 목록 접기');
+console.log('PASS: collapsible review list preserves content and filter state, avoids duplicate controls, and exposes accessible state');

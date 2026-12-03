@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');const root=path.resolve(__dirname,'..');let saved='';
+const c={window:{},structuredClone,Date,JSON,crypto:require('node:crypto').webcrypto,localStorage:{getItem:()=>saved||null,setItem:(k,v)=>saved=v,removeItem:()=>saved=''}};vm.createContext(c);vm.runInContext(fs.readFileSync(path.join(root,'assets/demo-data.js'),'utf8'),c);vm.runInContext(fs.readFileSync(path.join(root,'src/store.js'),'utf8'),c);const a=c.window.ALOHA;
+assert.equal(a.demoNow,'2025-02-20T09:00:00');
+const past=c.window.ALOHA_DATA.tasks.filter(t=>t.finish<'2025-02-17');for(const t of past)assert.equal(a.read().reviews[t.id].state,'confirmed');
+for(const id of ['36','40','41'])assert.equal(a.read().reviews[id].state,'confirmed');
+assert.equal(a.read().reviews['38'],undefined);assert.equal(a.read().reviews['39'].state,'request');assert.equal(a.completed().length,past.length+3);
+assert.equal(a.effectiveTasks().find(t=>t.id==='36').originalFinish,'2025-03-04');assert.equal(a.effectiveTasks().find(t=>t.id==='36').finish,'2025-02-19');assert.equal(a.latest('39').at.slice(0,10),'2025-02-20');
+assert.ok(a.taskInfo('40').timeline.some(e=>e.label.includes('완료 확인')));assert.ok(a.taskInfo('41').photo);assert.ok(a.taskInfo('38').late);
+a.accept('39');assert.equal(a.read().reviews['39'].confirmedAt.slice(0,10),'2025-02-20');vm.runInContext(fs.readFileSync(path.join(root,'src/store.js'),'utf8'),c);assert.equal(c.window.ALOHA.read().reviews['39'].state,'confirmed');
+const legacy=JSON.parse(saved);delete legacy.scenarioVersion;legacy.version=1;legacy.sites=[{id:'keep-site',name:'보존 매장'}];legacy.reviews['39']={state:'confirmed',attempt:3,reason:'보존 사유'};saved=JSON.stringify(legacy);vm.runInContext(fs.readFileSync(path.join(root,'src/store.js'),'utf8'),c);assert.equal(c.window.ALOHA.read().sites[0].name,'보존 매장');assert.equal(c.window.ALOHA.read().reviews['39'].reviewedAt.slice(0,10),'2025-02-20');assert.equal(c.window.ALOHA.read().reviews['41'].state,'confirmed');
+console.log('PASS: Feb20 morning scenario, W1–6 completion, 36/40/41 complete, original plan preserved, no future submission, history, reload');

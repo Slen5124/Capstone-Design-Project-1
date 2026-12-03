@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict');
+const {summarize,pending}=require('../src/task-summary.js');
+const {translate}=require('../src/i18n.js');
+const {create}=require('../src/task-preload.js');
+assert.deepEqual(summarize([{status:'planned'},{status:'ai_observing'},{status:'review_pending'},{status:'confirmed'}, {status:'rejected',latest_submission:{id:'old'}}]),{total:5,progressed:3,confirmed:1,pending:1});
+const pendingRequests=[{id:'r1',task_id:'completed',status:'pending',request_type:'extension'},{id:'r2',task_id:'completed',status:'pending',request_type:'work'},{id:'r3',task_id:'review',status:'pending'},{task_id:'done',status:'applied'},{task_id:'outside-list',status:'pending'}];
+const pendingTasks=[{id:'completed',status:'confirmed'},{id:'review',status:'review_pending'},{id:'done',status:'confirmed'}];
+assert.equal(pending(pendingTasks[0],pendingRequests),true,'completed work can still have an unresolved change request');
+assert.equal(pending(pendingTasks[2],pendingRequests),false,'applied requests are not pending');
+assert.deepEqual(summarize(pendingTasks,pendingRequests),{total:3,progressed:3,confirmed:2,pending:2},'pending count is distinct tasks, not requests, and stays in task scope');
+assert.equal(summarize([pendingTasks[0],pendingTasks[0]],pendingRequests).pending,1,'duplicate task references still count once');
+assert.equal(pendingTasks.filter(pending).length,1,'legacy Array.filter callbacks still accept the pending predicate');
+assert.equal(translate('확인 필요 4개 →'),'4 need review →');
+assert.equal(translate('지금까지 진행 12개 · 완료 확인 8개'),'12 progressed · 8 confirmed');
+assert.equal(translate('현장 증빙'),'Site evidence');
+assert.equal(translate('PDF 생성 완료 · 본사 승인 대기'),'PDF ready · Awaiting HQ approval');
+assert.equal(translate('자료 부족 · 초안 생성 가능 · 누락 작업 6개 / 저장된 PDF: 초안 · 개정 1'),'Draft available · 6 tasks missing evidence / Saved PDF: Draft · Revision 1');
+assert.equal(translate('Custom observation / 50%'),'Custom observation / 50%');
+assert.equal(translate('현장 증빙','ko'),'현장 증빙');
+(async()=>{
+ const queue=create();let running=0,max=0,count=0;
+ queue.run(Array.from({length:20},(_,i)=>i),async()=>{max=Math.max(max,++running);await new Promise(r=>setTimeout(r,2));running--;count++});
+ await new Promise(r=>setTimeout(r,160));assert.equal(count,8);assert.equal(max,2);
+ queue.run([1,2,3],async()=>{count++});queue.cancel();await new Promise(r=>setTimeout(r,100));assert.equal(count,8);
+ console.log('PASS: evidence counts, UI language mapping, bounded prefetch and cancellation');
+})().catch(e=>{console.error(e);process.exitCode=1});

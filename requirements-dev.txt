@@ -5,3 +5,10 @@ pytest>=8,<10
 httpx>=0.27,<1
 Pillow>=10,<13
 numpy>=1.26,<2
+
+# Full API/report/security contract checks.
+-r src/backend/requirements.txt
+-r src/reporting/requirements.txt
+-r deploy/device-auth/requirements-checks.txt
+
+-r src/runtime_api/requirements.txt

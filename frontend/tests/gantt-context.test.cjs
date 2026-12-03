@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+const nodes=new Map();
+const node=s=>{if(!nodes.has(s))nodes.set(s,{textContent:'',innerHTML:'',style:{},classList:{toggle(){}}});return nodes.get(s);};
+const c={Date,document:{querySelector:node,querySelectorAll:()=>[]},setTimeout(){},location:{}};
+vm.createContext(c);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/pages/gantt.js'),'utf8'),c);
+assert.match(node('#gantt-period').textContent,/02.16 - 02.24/);
+assert.match(node('#chart').innerHTML,/02.16 <small>\(일\)/);
+assert.match(node('#chart').innerHTML,/02.24 <small>\(월\)/);
+assert.match(node('#chart').innerHTML,/제7주 · 02.17 - 02.23/);
+assert.match(node('#chart').innerHTML,/next-band/);
+assert.match(node('#gantt-title').textContent,/9건/);
+assert(!node('#chart').innerHTML.includes('data-id="28"'),'next-week-only tasks must not inflate this week');
+vm.runInContext('week=1;render()',c);
+assert.equal(node('#gantt-period').textContent,'01.05 - 01.13');
+vm.runInContext('full=true;render()',c);
+assert.match(node('#chart').innerHTML,/--cols:16/);
+console.log('PASS: weekdays, previous/next-week context and unchanged current-week task membership');

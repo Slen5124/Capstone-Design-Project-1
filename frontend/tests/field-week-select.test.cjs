@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const file='../src/pages/field-api.js';const FieldAPI=require(require('node:path').resolve(__dirname,file));
+assert.equal(typeof FieldAPI.weekChoices,'function');
+const choices=FieldAPI.weekChoices('2025-01-06',{items:[{planned_finish:'2025-04-21'}]},6);
+assert.equal(choices.length,16);assert.deepEqual(choices[5],{week:6,start:'2025-02-10',end:'2025-02-16',label:'W6 · 2025.02.10–02.16'});
+assert.equal(choices.every(c=>new Date(c.start+'T00:00:00Z').getUTCDay()===1),true);
+assert.equal(FieldAPI.weekChoices('2025-08-11',[{planned_finish:'2025-11-18'}],6)[5].start,'2025-09-15');
+assert.equal(FieldAPI.weekChoices('2025-12-29',[],1)[0].label,'W1 · 2025.12.29–2026.01.04');
+assert.equal(FieldAPI.weekChoices('2025-01-06',[],6).length,6);
+assert.throws(()=>FieldAPI.weekChoices('2025-01-06',[],0));
+const source=fs.readFileSync(require('node:path').resolve(__dirname,file),'utf8');assert.match(source,/<select id="api-week"/);assert.doesNotMatch(source,/type="date" id="api-week"/);
+console.log('PASS: actual schedule range, Brea/LV origins, Monday-only values, year boundary, links and week select');

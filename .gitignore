@@ -268,3 +268,25 @@ aws/access/alo-8gb-v2-known_hosts
 *.p12
 *.pfx
 *설치암호*
+
+# Local investigation/production evidence and generated enrollment artifacts
+.superpowers/
+aws/
+output/
+outputs/
+tmp/
+**/.gradle/
+**/local.properties
+**/owner-config.json
+**/device.json
+**/registry.json
+**/trust.pem
+**/private-backups/
+*.dump
+*.dpapi
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.apk
+*.aab

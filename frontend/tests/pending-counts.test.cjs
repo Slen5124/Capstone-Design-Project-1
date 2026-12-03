@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../src/pages/aws-native.js'),'utf8');
+const fn=source.slice(source.indexOf('  function renderMapSummary(){'),source.indexOf('  function renderHome(){'));
+const nodes=new Map(),record={pending_actions:{tasks:1,changes:2,total:3,task_count:2}};
+const $=selector=>{if(!nodes.has(selector))nodes.set(selector,{textContent:'',innerHTML:'',querySelector:()=>null});return nodes.get(selector)};
+const context={$,...{catalogue:()=>[{id:'brea',name:'Brea'}],chosenSite:'brea',sites:[],session:{site_code:'brea'},AWSStoreChat:{match:()=>record},link:()=>'/review?site=brea',pendingRows:()=>'',renderMapTotals:()=>{}}};
+vm.runInNewContext(fn+';renderMapSummary();',context);
+assert.match($('#selected-hint').innerHTML,/확인 필요 2개 작업/,'home must show unique pending tasks, not review-only or summed actions');
+assert.match($('#selected-hint').innerHTML,/scope=pending/);
+record.pending_actions={tasks:0,changes:0,total:0,task_count:0};
+vm.runInNewContext(fn+';renderMapSummary();',context);assert.equal($('#selected-hint').textContent,'대기 중인 요청이 없습니다.');
+const hint=source.match(/  function homeHint[^\n]+/)[0];
+const c={AlohaTaskSummary:require('../src/task-summary.js'),requests:[],link:()=>'/review'};vm.runInNewContext(hint+';this.runHint=homeHint',c);
+const rows=[{id:'completed',status:'confirmed'},{id:'review',status:'review_pending'}],changes=[{task_id:'completed',status:'pending'},{task_id:'completed',status:'pending'}];
+assert.match(c.runHint(rows,[],changes),/확인 필요 2개/,'selected-store summary must use its own change requests');
+console.log('PASS: common unique pending count reaches home summary and per-store requests');

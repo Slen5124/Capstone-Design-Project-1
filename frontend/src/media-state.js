@@ -16,7 +16,7 @@
   function clear(img){failed.get(img)?.remove();failed.delete(img);img.classList.remove('media-failed')}
   function failure(img){
     state(img,'error');
-    if(!img.getAttribute('src')||img.hidden||failed.has(img)||img.closest('.photo-frame,.photo-original-frame,.field-evidence-open,.field-photo'))return;
+    if(!img.getAttribute('src')||img.hidden||failed.has(img)||img.closest('.photo-frame,.photo-original-frame,.field-evidence-open,.field-photo,.task,.field-task'))return;
     const english=window.AlohaI18n?.locale().startsWith('en');
     const box=document.createElement('div');box.className='media-error';box.setAttribute('role','status');
     const label=document.createElement('span');label.textContent=english?'Unable to load photo':'사진을 불러오지 못했습니다.';

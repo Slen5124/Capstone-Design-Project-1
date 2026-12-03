@@ -1,0 +1,48 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
+const root=path.resolve(__dirname,'..');let saved='';
+const context={window:{},localStorage:{getItem:()=>saved||null,setItem:(k,v)=>saved=v,removeItem:()=>saved=''},structuredClone,Date,JSON,crypto:require('node:crypto').webcrypto};
+vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(root,'assets/demo-data.js'),'utf8'),context);
+vm.runInContext(fs.readFileSync(path.join(root,'src/store.js'),'utf8'),context);const a=context.window.ALOHA;
+vm.runInContext(fs.readFileSync(path.join(root,'assets/site-catalog.js'),'utf8'),context);vm.runInContext(fs.readFileSync(path.join(root,'src/site-summary.js'),'utf8'),context);const summary=context.window.SiteSummary;
+assert.equal(summary.get('brea').total,79);assert.equal(summary.get('brea').weekly,9);assert.equal(summary.pending().length,3);assert.equal(summary.get('costa-mesa').detail,false);assert.equal(summary.get('costa-mesa').pending.length,2);assert.equal(summary.get('las-vegas').pending.length,1);
+assert.equal(a.counts().brea,3);
+assert.throws(()=>a.reject('39','  '),/반려 사유/);
+a.reject('39','전체 점등 사진을 다시 촬영해 주세요.');
+assert.equal(a.read().reviews['39'].state,'rejected');
+const before=a.read().submissions.length;
+a.submit('39',{photo:'assets/new.jpg',report:'전체 점등 확인',completed:true});
+assert.equal(a.read().submissions.length,before+1);
+assert.equal(a.read().reviews['39'].reason,'전체 점등 사진을 다시 촬영해 주세요.');
+assert.equal(a.read().reviews['39'].state,'request');
+a.accept('39');assert.equal(a.read().reviews['39'].state,'confirmed');
+a.accept('45');assert.equal(a.read().reviews['45'].state,'observed');
+assert.equal(a.counts().brea,1);
+assert.throws(()=>a.submit('39',{photo:'x',report:'x',completed:false,extension:{end:'2025-02-20',reason:'test'}}),/종료일/);
+a.decideExtension('44',true);
+const carry=a.weekTasks(8).find(t=>t.id==='44');
+assert.equal(carry.originalFinish,'2025-02-21');assert.equal(carry.finish,'2025-02-24');
+assert.equal(a.counts().brea,0);
+assert.equal(summary.get('brea').pending.length,0);assert.equal(summary.get('brea').completed,24);
+assert.equal(a.weekTasks(7).find(t=>t.id==='39').start,'2025-02-17');
+vm.runInContext(fs.readFileSync(path.join(root,'src/store.js'),'utf8'),context);
+assert.equal(context.window.ALOHA.read().reviews['39'].state,'confirmed');
+console.log('PASS: required reasons, submission history, independent observation acceptance, carryover, original dates, reload persistence');
+
+a.handoffUnobservable('45',{target:'W-01',reason:'자재 가림',observationId:'test-obs-1'});
+const handoffEvents=a.read().events.length;
+a.handoffUnobservable('45',{target:'W-01',reason:'자재 가림',observationId:'test-obs-1'});
+assert.equal(a.read().events.length,handoffEvents);
+assert.equal(a.read().fieldHandoffs['45'].state,'requested');
+for(const progressPercent of [-1,101,NaN,Infinity,'75',null])assert.throws(()=>a.submit('45',{photo:'assets/test.jpg',progressPercent,report:'진행'}),/진행률/);
+assert.throws(()=>a.submit('45',{photo:'assets/test.jpg',progressPercent:75}),/사유/);
+for(const progressPercent of [0,75,99.5,100]){
+  a.submit('45',{photo:'assets/test.jpg',progressPercent,report:'잔여 보드 설치 중'});
+  assert.equal(a.latest('45').progressPercent,progressPercent);
+  assert.equal(a.latest('45').completed,progressPercent===100);
+  assert.equal(a.read().reviews['45'].state,progressPercent===100?'request':'pending');
+}
+assert.equal(a.read().fieldHandoffs['45'].state,'submitted');
+a.submit('45',{photo:'assets/test.jpg'});
+assert.equal(a.latest('45').progressPercent,100);
+console.log('PASS: automatic handoff deduplication, default 100%, range validation and incomplete report reasons');

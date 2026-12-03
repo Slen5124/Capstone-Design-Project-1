@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../src/aws-map.js'),'utf8');
+const move=source.slice(source.indexOf('function moveCamera('),source.indexOf('function point('));
+const frame=source.slice(source.indexOf('function mapFrameStep('),source.indexOf('function attribute('));
+let svgView='',renders=0,extraFrames=0;
+const ctx={camera:null,cameraTween:{from:[0,0,1000,500],to:[100,0,700,350],started:0},displayedCamera:[0,0,1000,500],lastCameraGoal:[0,0,1000,500],render(){renders++;ctx.layoutDirty=true},mapFrame:1,layoutDirty:true,paintMap(){},renderRows:()=>false,scheduleMapFrame(){extraFrames++},document:{querySelector:()=>({setAttribute:(_,v)=>svgView=v})}};
+vm.createContext(ctx);vm.runInContext(move+frame+';function goalView(){return camera}function view(){return displayedCamera};moveCamera(-100,20,1000,true);',ctx);
+assert.equal(ctx.cameraTween,null,'direct input cancels the camera chase animation');
+assert.equal(ctx.lastCameraGoal[0],-100);
+assert.equal(ctx.displayedCamera[0],0,'display coordinates stay aligned with the SVG until the next frame');
+vm.runInContext('mapFrameStep(16)',ctx);
+assert.equal(svgView,'-100 20 1000 500','first paint must reach the full pointer target');
+assert.equal(extraFrames,0,'no camera catch-up frames after direct input stops');assert.equal(renders,1);
+vm.runInContext('moveCamera(-80,10,500,true);mapFrameStep(32)',ctx);assert.equal(svgView,'-80 10 500 250','pinch width also applies in one frame');
+console.log('PASS: drag/pinch reach their complete target on the next frame without camera easing');
