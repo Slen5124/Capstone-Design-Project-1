@@ -1,0 +1,22 @@
+[Unit]
+Description=Remove expired ALOHA camera material after 14 days
+
+[Service]
+Type=oneshot
+User=alo-camera
+Group=alo-camera
+Environment=PYTHONPATH=/opt/alo-camera:/opt/alo-photo-guard/backend
+Environment=ALO_CAMERA_STORAGE=/var/lib/alo-camera
+ExecStart=/opt/alo-photo-guard/venv/bin/python /opt/alo-camera/camera_intake.py --cleanup
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=/var/lib/alo-camera
+InaccessiblePaths=-/etc/alo-backend -/etc/alo-vision -/home/ubuntu
+MemoryMax=128M
+CPUQuota=25%

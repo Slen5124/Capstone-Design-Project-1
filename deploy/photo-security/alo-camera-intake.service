@@ -1,0 +1,45 @@
+[Unit]
+Description=ALOHA isolated IP camera photo intake (device registry starts empty)
+After=network.target alo-photo-guard.service
+Requires=alo-photo-guard.service
+
+[Service]
+Type=simple
+User=alo-camera
+Group=alo-camera
+SupplementaryGroups=alo-photo-clients
+WorkingDirectory=/opt/alo-camera
+Environment=PYTHONPATH=/opt/alo-camera:/opt/alo-photo-guard/backend
+Environment=ALO_PHOTO_GUARD_SOCKET=/run/alo-photo-guard/guard.sock
+Environment=ALO_PHOTO_GUARD_REQUIRED=1
+Environment=ALO_CAMERA_REGISTRY=/etc/alo-camera/devices.json
+Environment=ALO_CAMERA_STORAGE=/var/lib/alo-camera
+ExecStart=/opt/alo-photo-guard/venv/bin/python -m uvicorn camera_intake:create_app --factory --host 127.0.0.1 --port 8005 --workers 1 --no-access-log --timeout-keep-alive 5 --limit-concurrency 8 --h11-max-incomplete-event-size 16384
+Restart=on-failure
+RestartSec=5
+UMask=0077
+StateDirectory=alo-camera
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+InaccessiblePaths=-/etc/alo-backend -/etc/alo-vision -/var/lib/alo-vision -/home/ubuntu
+ReadWritePaths=/var/lib/alo-camera
+MemoryMax=256M
+CPUQuota=50%
+TasksMax=32
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

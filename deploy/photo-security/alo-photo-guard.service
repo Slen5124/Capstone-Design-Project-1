@@ -1,0 +1,46 @@
+[Unit]
+Description=Alo isolated photo inspection
+After=local-fs.target
+
+[Service]
+Type=simple
+User=alo-photo-guard
+Group=alo-photo-clients
+WorkingDirectory=/opt/alo-photo-guard/backend
+Environment=ALO_PHOTO_GUARD_JOBS=/run/alo-photo-guard/jobs
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/alo-photo-guard/venv/bin/python -m uvicorn photo_guard_service:app --uds /run/alo-photo-guard/guard.sock --workers 1 --limit-concurrency 8 --timeout-keep-alive 2 --no-access-log
+RuntimeDirectory=alo-photo-guard
+RuntimeDirectoryMode=0750
+UMask=0007
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+InaccessiblePaths=-/var/lib/alo-api -/var/lib/alo-vision -/var/lib/alo-camera -/etc/alo-api -/etc/alo-backend -/etc/alo-vision -/etc/alo-camera -/etc/ssh -/run/postgresql
+ReadWritePaths=/run/alo-photo-guard
+MemoryMax=1800M
+TasksMax=12
+CPUQuota=200%
+LimitCORE=0
+LimitNOFILE=64
+
+[Install]
+WantedBy=multi-user.target
