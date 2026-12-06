@@ -290,3 +290,6 @@ tmp/
 *.keystore
 *.apk
 *.aab
+
+# Public architecture diagram (diagram only, no site photos)
+!/docs/architecture/system_architecture.png
