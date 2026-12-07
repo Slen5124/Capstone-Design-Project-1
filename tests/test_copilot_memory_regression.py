@@ -150,6 +150,30 @@ class DialogueContinuationTests(unittest.TestCase):
         query, _ = self.route(question, [first,{'language':'ko','purpose':'general_knowledge'}], history, {'name':'Example Plaza'})
         self.assertEqual('general_knowledge',query.operation)
 
+    def test_explicit_history_request_cannot_replay_a_project_lookup(self):
+        history = [
+            {'role':'user','content':'How far along is Test Sprinkler Trim?'},
+            {'role':'assistant','content':'The recorded progress is 64%.','dialogue_state':{'frames':[
+                {'operation':'progress','semantic_target':'recorded_progress','task_ids':['26'],'weeks':['2030-09-09']}]}},
+            {'role':'user','content':'What about the entire week?'},
+            {'role':'assistant','content':'Five scheduled tasks.','dialogue_state':{'frames':[
+                {'operation':'schedule','semantic_target':'weekly_work_summary','weeks':['2030-09-16']}]}}
+        ]
+        for question, source, kind, language in [
+            ('그 바로 앞에 내가 물어본 게 뭐였어?', 'context', 'recent_user_question', 'ko'),
+            ('Could you quote your preceding response?', 'current', 'recent_assistant_answer', 'en'),
+        ]:
+            with self.subTest(question=question):
+                first = intent(question, domain='task', basis='project_records', relation='followup')
+                first['language'] = language
+                first['requests'][0].update(goal_source=source, goal_quote=question if source=='current' else '',
+                    task_text='Test Sprinkler Trim', context_index=1, time_source='context')
+                checked = {'language':language,'purpose':'read','record_domain':'history','history_kind':kind}
+                query, calls = self.route(question, [first, checked], history, {'name':'Example Plaza'})
+                self.assertEqual(('history', kind, None, True, 1),
+                    (query.operation, query.semantic_target, query.task, query.history_reference_only, query.history_match))
+                self.assertEqual(question, calls[1][-1]['content'])
+
     def test_history_search_uses_a_literal_topic_from_the_current_question(self):
         question = '이전에 대한민국 수도를 물었던 대화를 보여줘.'
         for proposed, retained in [('대한민국 수도','대한민국 수도'),('8주차 보고서','')]:

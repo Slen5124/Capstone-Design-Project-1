@@ -148,7 +148,7 @@ REPEATABLE_LOOKUPS={kind: domain for domain in ('project','reports','task','sche
                     for kind in DOMAINS[domain]}
 
 
-def needs_basis_check(request, previous, previous_result=None):
+def needs_basis_check(request, previous, previous_result=None, *, clause=''):
     if request.goal in SOCIAL_GOALS:
         return True
     if request.goal=='write':
@@ -157,11 +157,15 @@ def needs_basis_check(request, previous, previous_result=None):
         return True
     if previous and (request.goal=='clarify' or previous.get('clarification') and request.goal_source=='missing'):
         return True
-    if (previous_result and previous_result.get('semantic_target') and request.goal=='lookup' and request.goal_source=='current'
-            and request.task_source=='context' and explicit_reporting_periods(request.goal_quote)):
-        # A date cited as an outcome is weak evidence for looking up an
-        # inherited task. Verify the intended result before binding that task.
-        return True
+    if previous_result and previous_result.get('semantic_target') and request.goal=='lookup' and request.domain!='history':
+        # Confirm the requested result before reusing old bindings. A new
+        # literal reporting period can carry the previous goal without a review.
+        changes_period = (request.time_source=='explicit' and confirmed_mention(request.time_text, clause)
+                          and explicit_reporting_periods(request.time_text))
+        if request.goal_source=='context' and not changes_period:
+            return True
+        if request.goal_source=='current' and request.task_source=='context' and request.target_scope!='weekly_tasks':
+            return True
     if request.answer_basis=='unspecified':
         return False
     if request.goal in GUIDE_GOALS:
@@ -174,7 +178,7 @@ def needs_basis_check(request, previous, previous_result=None):
 
 
 def check_answer_basis(ask, clause, turns, audit, *, site=None, ledger=(), selected=None):
-    messages=[{'role':'system','content':BOUNDARY_POLICY+''' Judge one atomic clause independently. If it supplies a missing detail, changes a condition, or relies on a prior subject or goal, use contextual_reply with a resolved request, including its actual turn offset and verified frame index. Copy the clause verbatim. An earlier turn supplies only omitted slots. An obvious new goal can still use an earlier subject; preserve the new goal. A bare name or topic after an unrelated answer is uncertain unless there is evidence that it continues a request. A complete general question should retain its own purpose. A question asking for earlier dialogue itself reads history. Today's local date reads clock.'''}]
+    messages=[{'role':'system','content':BOUNDARY_POLICY+''' Judge one atomic clause independently. First identify what the final clause itself asks to receive. Requests for an earlier message, even when the earlier exchange concerned a specific task, read history directly. A complete request keeps its purpose. If the clause supplies a missing detail, changes a condition, or relies on a prior subject or goal, use contextual_reply with a resolved request, including its actual turn offset and verified frame index. Copy the clause verbatim. An earlier turn supplies only omitted slots. An obvious new goal can still use an earlier subject; preserve the new goal. A bare name or topic after an unrelated answer is uncertain unless there is evidence that it continues a request. Today's local date reads clock.'''}]
     if turns or site:
         context={'immediate_previous_turn':turns[0] if turns else None,'recent_turns':turns,
                  'ledger':ledger,'selected_site':site,'ui_week':str(selected) if selected else None}
@@ -485,8 +489,8 @@ def resolve_request(question,history,catalog,selected,origin,site,ask):
     for i,r in enumerate(understood.requests):
         key=f'r{i}'
         site_scopes[key]=understood.site
-        if key in rechecked or needs_basis_check(r,latest_turn,latest_result):
-            clause=r.current_clause if confirmed_mention(r.current_clause,question) else question if len(understood.requests)==1 else ''
+        clause=r.current_clause if confirmed_mention(r.current_clause,question) else question if len(understood.requests)==1 else ''
+        if key in rechecked or needs_basis_check(r,latest_turn,latest_result,clause=clause):
             boundary=rechecked.get(key)
             if boundary is None and clause:
                 boundary=check_answer_basis(ask,clause,turns,validation,site=site,ledger=context['ledger'],selected=selected)
@@ -516,6 +520,9 @@ def resolve_request(question,history,catalog,selected,origin,site,ask):
                 elif boundary.purpose=='read' and (boundary.record_domain or (r.domain in DOMAINS and r.domain!='general')):
                     r.domain=boundary.record_domain or r.domain
                     r.goal='lookup'
+                    if r.domain=='history':
+                        r.answer_basis='private_history'
+                        r.goal_source='current';r.goal_quote=clause
                     if r.goal_source=='missing' or (understood.relation=='new' and not r.goal_quote):
                         r.goal_source='current';r.goal_quote=clause
                 elif boundary.purpose=='guide':
@@ -527,8 +534,11 @@ def resolve_request(question,history,catalog,selected,origin,site,ask):
         if key in fixed_kinds:
             bindings[key]=(None,'none',None)
             continue
+        if r.domain=='history':
+            r.task_source='none'
+            r.task_text=''
 
-        inherited=r.goal=='lookup' and r.goal_source=='context' and understood.relation!='new'
+        inherited=r.goal=='lookup' and r.domain!='history' and r.goal_source=='context' and understood.relation!='new'
         # Result and entity bindings come from the same verified turn. The
         # model may propose an older turn via checked_continuation when the
         # latest clause actually refers to it.
