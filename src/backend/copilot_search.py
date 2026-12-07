@@ -220,7 +220,16 @@ def merge_candidates(lexical, semantic):
     return [records[key] for key in sorted(scores, key=lambda key: -scores[key])]
 
 
-def search(s, ctx, question, recent_ids, *, semantic_question=None):
+def topic_key(text, *, trim_particle=False):
+    words = WORD.findall(unicodedata.normalize('NFKC',text).casefold())
+    if trim_particle and words and HANGUL.fullmatch(words[-1]):
+        stem = SUFFIX.sub('', words[-1])
+        if len(stem) >= 2:
+            words[-1] = stem
+    return ''.join(words)
+
+
+def search(s, ctx, question, recent_ids, *, semantic_question=None, exact_topic=False):
     lexical = text_candidates(s, ctx, question, recent_ids)
     semantic = copilot_vector.candidates(s, partition(ctx), semantic_question or question, recent_ids)
     candidates = merge_candidates(lexical, semantic)
@@ -230,12 +239,13 @@ def search(s, ctx, question, recent_ids, *, semantic_question=None):
     files = s.table('files')
     candidate_ids = [UUID(item[0]) for item in candidates]
     term_set = set(index_terms(question))
+    topic = topic_key(question,trim_particle=True) if exact_topic else ''
     with s.engine.connect() as c:
         rows = {str(row['id']): row for row in c.execute(archive_rows(s).where(
             archives.c.site_id == ctx['site']['id'], archives.c.id.in_(candidate_ids),
             files.c.uploaded_by == ctx['user_id'], files.c.status == 'ready',
         )).mappings()}
-        hits = []
+        hits, exact = [], []
         for turn_id, file_id, week in candidates:
             row = rows.get(turn_id)
             expected = 'copilot:v1:' + scope_id(ctx, date.fromisoformat(week) if week else None)
@@ -244,13 +254,17 @@ def search(s, ctx, question, recent_ids, *, semantic_question=None):
             try:
                 document = read(s, row)
                 if document['status'] == 'complete':
-                    hits.append({
+                    hit = {
                         'request_id': turn_id, 'week_start': week or None,
                         'date': str(utc(row['asked_at']).astimezone(ZoneInfo(ctx['site']['timezone'])).date()),
                         'question': document['question'][:350], 'answer': excerpt(document['answer'], term_set),
-                    })
+                    }
+                    if len(hits) < 3:
+                        hits.append(hit)
+                    if topic and topic in topic_key(document['question']):
+                        exact.append(hit)
             except (HTTPException, OSError, ValueError, KeyError, TypeError):
                 LOGGER.warning('Could not retrieve an indexed copilot turn')
-            if len(hits) == 3:
+            if (not topic and len(hits) == 3) or len(exact) == 3:
                 break
-        return hits
+        return exact or hits

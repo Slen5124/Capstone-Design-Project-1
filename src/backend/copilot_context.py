@@ -6,6 +6,7 @@ from datetime import date
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from copilot_intent import QueryPlan, QuestionPlan, parse_model, resolve_weeks, match_task_labels, confirmed_mention, explicit_week_numbers, explicit_calendar_dates
+from copilot_intent import WEEK_SCOPED_OPERATIONS, explicit_reporting_periods
 
 TASK_OPS={'progress','compare_progress','task_status','rejection_reason','open_record'}
 
@@ -118,7 +119,8 @@ def recent_frames_from_history(history,origin,selected):
         if offset>=5:break
     return out[:20]
 
-def resolve(question,history,catalog,selected,origin,site,ask,ask_structured=None,*,resolved_turn=None,verified_task_bindings=None):
+def resolve(question,history,catalog,selected,origin,site,ask,ask_structured=None,*,
+            resolved_turn=None,verified_task_bindings=None,verified_period_clauses=None):
     def invoke(messages,model):
         if ask_structured:
             schema=model.model_json_schema()
@@ -216,6 +218,7 @@ def resolve(question,history,catalog,selected,origin,site,ask,ask_structured=Non
         result=invoke(messages,turn_model)
     if result is None:return None,{'error':'invalid_context_plan'}
     if goal:result.relation=goal.relation
+    question_periods = explicit_reporting_periods(question)
     compiled=[]
     for query_index,q in enumerate(result.queries):
         server_task=(verified_task_bindings or {}).get(query_index)
@@ -288,37 +291,43 @@ def resolve(question,history,catalog,selected,origin,site,ask,ask_structured=Non
                 and frame.get('operation') in TASK_OPS):data['operation']='open_record'
         if q.submission_attempt is not None and (not confirmed_mention(q.attempt_mention,question) or explicit_week_numbers(q.attempt_mention)):
             data['submission_attempt']=None
-        # Own the period binding in code. Rewriting 'context' never means selected-1.
-        if q.time_ref=='context':
+        # Resolve a literal period before interpreting model or screen defaults.
+        clause = (verified_period_clauses or {}).get(query_index) or q.request
+        single_request = len(result.queries) == 1
+        has_clause = confirmed_mention(clause, question)
+        scope_text = question if single_request or not has_clause else clause
+        periods = explicit_reporting_periods(clause) if has_clause else []
+        if (single_request and (len(question_periods) == 1 or not periods)) or (not has_clause and len(question_periods) == 1):
+            periods = question_periods
+        elif not periods and confirmed_mention(q.period_mention, scope_text):
+            periods = explicit_reporting_periods(q.period_mention)
+        if data['operation'] not in WEEK_SCOPED_OPERATIONS | {'compare_progress', 'open_record', 'change_requests', 'clarify'}:
+            periods = []
+        supplied_required_period = bool(periods and (q.operation != 'compare_progress' or len(periods) == 2))
+        if len(periods) > 2:
+            data.update(operation='clarify', needs='week', weeks=[])
+        elif supplied_required_period:
+            data.update(weeks=periods, report_scope='weeks')
+        elif q.time_ref=='context':
             data['weeks']=frame.get('weeks') or ((pending or {}).get('weeks')) or [str(selected)]
             data['report_scope']=frame.get('report_scope','weeks')
-            if q.report_mode=='all':data['report_mode']=frame.get('report_mode','all')
         elif q.time_ref=='explicit':
-            fragment=q.period_mention if confirmed_mention(q.period_mention,question) else question
-            numbers=explicit_week_numbers(fragment);dates=explicit_calendar_dates(fragment)
             proposed=resolve_weeks(q.weeks,selected=selected,origin=origin,referenced=None) if q.weeks else []
             ledger_weeks=frame.get('weeks',[])
             same_subject=not matched_now or set(matched_now).issubset(set(ledger))
             grounded_period=bool(proposed and same_subject and [str(d) for d in proposed]==ledger_weeks)
-            data['weeks']=([str(d) for d in dates] if dates else numbers) or (q.weeks if confirmed_mention(q.period_mention,question) else []) or (ledger_weeks if grounded_period or result.relation!='new' else [str(selected)])
+            data['weeks']=(q.weeks if confirmed_mention(q.period_mention,scope_text) else []) or (ledger_weeks if grounded_period or result.relation!='new' else [str(selected)])
             data['report_scope']='weeks'
         elif q.time_ref=='all':
-            fragment=q.request if confirmed_mention(q.request,question) else question
-            literal=explicit_calendar_dates(fragment) or explicit_week_numbers(fragment)
-            if literal:data.update(weeks=[str(d) if isinstance(d,date) else d for d in literal],report_scope='weeks')
-            else:data.update(weeks=[],report_scope='all')
+            data.update(weeks=[],report_scope='all')
         elif q.time_ref in {'previous','next','selected'}:data.update(weeks=[q.time_ref],report_scope='weeks')
         else:data['weeks']=[]
-        fragment=q.request if confirmed_mention(q.request,question) else question
-        explicit=explicit_calendar_dates(fragment) or explicit_week_numbers(fragment)
+        if q.time_ref=='context' and q.report_mode=='all':
+            data['report_mode']=frame.get('report_mode','all')
         if (result.relation in {'followup','clarification'} and q.time_ref=='selected'
-                and not confirmed_mention(q.period_mention,question) and not explicit and frame.get('weeks')):
+                and data.get('semantic_target')!='weekly_work_summary'
+                and not confirmed_mention(q.period_mention,question) and not periods and frame.get('weeks')):
             data['weeks']=frame['weeks']
-        if len(explicit)==1 and q.time_ref in {'context','selected'}:
-            data.update(weeks=[str(explicit[0]) if isinstance(explicit[0],date) else explicit[0]],report_scope='weeks')
-        supplied_required_period=bool(explicit and (q.operation!='compare_progress' or len(explicit)==2))
-        if q.time_ref=='missing' and supplied_required_period:
-            data.update(weeks=[str(d) if isinstance(d,date) else d for d in explicit],report_scope='weeks',needs='scope')
         if compact and data['operation'] in {'report_open','report_status','report_task_photos','report_readiness'}:
             marker=q.report_mode_mention.casefold()
             mode_spans={'draft':('draft','초안'),'final':('final','최종')}
@@ -327,7 +336,7 @@ def resolve(question,history,catalog,selected,origin,site,ask,ask_structured=Non
             elif q.mode_ref!='explicit' and result.relation!='new' and frame.get('report_mode_verified'):
                 data.update(report_mode=frame.get('report_mode','all'),report_mode_verified=True)
             else:data.update(report_mode='all',report_mode_verified=False)
-        if semantic and q.requested_answer=='stored_report_inventory' and q.time_ref=='selected' and not explicit:
+        if semantic and q.requested_answer=='stored_report_inventory' and q.time_ref=='selected' and not periods:
             data.update(report_scope='all',weeks=[])
         if semantic and data['operation']=='change_requests':
             if q.filter_ref=='explicit' and confirmed_mention(q.filter_mention,question):data['change_filter_verified']=True

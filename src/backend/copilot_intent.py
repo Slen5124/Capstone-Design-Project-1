@@ -12,7 +12,7 @@ Operation = Literal[
     'rejection_reason', 'open_record', 'change_requests', 'report_readiness',
     'report_status', 'report_open', 'guide', 'history', 'greeting', 'thanks', 'capabilities',
     'clarify', 'unsupported', 'write_redirect', 'archive_inventory', 'local_date', 'report_task_photos', 'project_period',
-    'project_actual_dates', 'acknowledge',
+    'project_actual_dates', 'acknowledge', 'schedule_document', 'general_knowledge',
 ]
 GuideTopic = Literal['scope', 'schedule', 'progress', 'review', 'submission', 'changes', 'reports', 'history']
 
@@ -32,7 +32,7 @@ class QueryPlan(BaseModel):
     request: str = Field(default='', max_length=450)
     period_mention: str = Field(default='', max_length=120)
     archive_metric: Literal['summary', 'photos', 'json', 'first_date', 'last_date'] = 'summary'
-    list_mode: Literal['list', 'count'] = 'list'
+    list_mode: Literal['list', 'count', 'summary'] = 'list'
     explain_scope: bool = False
     scope: Literal['all', 'starting', 'continuing', 'both'] = 'all'
     status_filter: Literal['all', 'confirmed', 'needs_review', 'needs_evidence', 'rejected'] = 'all'
@@ -51,6 +51,7 @@ class QueryPlan(BaseModel):
     history_topic: str = Field(default='', max_length=180)
     history_match: int | None = Field(default=None, ge=1, le=5)
     history_reference_only: bool = False
+    history_reply: Literal['question', 'answer', 'both'] = 'both'
     suggestions: list[str] = Field(default_factory=list, max_length=2)
 
     @model_validator(mode='after')
@@ -126,6 +127,7 @@ Query only the facts asked for. If the question asks for progress only, return o
 For reports, distinguish obtaining an existing document from instructions, generation/approval status, prerequisites, PDF content inspection, and creating a new document. A request to receive, read, open, download, share or get a link to an existing report is report_open. This is read-only retrieval, not creating a report. A follow-up can request its link without repeating the report or week; use the verified conversation context. report_mode is all unless the user actually requests a draft or final; never silently require approval to view a draft. Asking if something can already be generated or if the necessary evidence is in is a prerequisite lookup (report_readiness). Use write_redirect only for a request to carry out a change or generate a new report.
 
 Allowed operations and optional fields:
+- schedule_document: retrieve the selected site's existing original full schedule/Gantt PDF, not a weekly construction report and not a newly generated PDF.
 - schedule: week-wide work list. scope: all, starting (new starts), continuing (carry-over), both (explicitly asks to separate both). status_filter: all, confirmed (completion confirmed by HQ), needs_review, needs_evidence, rejected (current status). list_mode:"count" if asking how many only.
 - project_period: the selected project's overall scheduled construction dates, such as when the project starts, when it is due to finish, or how long the construction runs. The selected reporting week does not limit this lookup. Use task_status for a specifically named task and schedule for a list of weekly work. The project period comes from the schedule, not actual mobilization or completion records.
 - project_actual_dates: when construction on the overall project actually started or was completed. Do not use the date of a planned completion milestone as an actual completion date. If the user asks for both scheduled and actual dates, request project_period and project_actual_dates separately, quoting each requested part in request.
@@ -230,17 +232,38 @@ _WEEK_NUMBER=r'(?:\d{1,3}(?:st|nd|rd|th)?|'+'|'.join(re.escape(w) for w in sorte
 _ORDINAL_WORDS={w for w in _WEEK_WORDS if w.split()[-1] in _ORDINAL[1:] or w in {v[1] for v in _TENS.values()}}
 _REVERSE_WEEK_NUMBER=r'(?:\d{1,3}(?:st|nd|rd|th)|'+'|'.join(re.escape(w) for w in sorted(_ORDINAL_WORDS,key=len,reverse=True))+r')'
 _WEEK_EXPRESSION=re.compile(r'\bweeks?\s+('+_WEEK_NUMBER+r')(?:\s*(?:and|vs\.?|to|,|&)\s*(?:week\s+)?('+_WEEK_NUMBER+r'))?\b|\b('+_REVERSE_WEEK_NUMBER+r')\s+(?:reporting\s+)?week\b')
+_KOREAN_WEEK_ORDINALS = {
+    '첫': 1, '첫째': 1, '둘째': 2, '셋째': 3, '넷째': 4,
+    '다섯째': 5, '여섯째': 6, '일곱째': 7, '여덟째': 8, '아홉째': 9, '열째': 10,
+}
+_KOREAN_WEEK_ORDER = ('첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열')
+_KOREAN_WEEK_EXPRESSION = re.compile(
+    r'(?<![가-힣\w])(?:(?P<ordinal>' + '|'.join(_KOREAN_WEEK_ORDINALS)
+    + r')|(?P<order>' + '|'.join(_KOREAN_WEEK_ORDER)
+    + r')\s*번\s*째)\s*주(?:차|(?=$|\W|(?:에는|에서|까지|부터|하고|에|은|는|의|를|로|도|만|와|과|요)(?![가-힣])))'
+)
 
 def explicit_week_numbers(question):
     """Read numbered reporting weeks from the user's own words."""
     text = re.sub(r'[-‐‑–]', ' ', normalize('NFKC', question).casefold())
-    values=[]
+    mentions = []
     for match in _WEEK_EXPRESSION.finditer(text):
-        for word in filter(None,match.groups()):
-            values.append(_WEEK_WORDS[word] if word in _WEEK_WORDS else int(re.sub(r'(st|nd|rd|th)$','',word)))
-    values.extend(int(week) for week in re.findall(r'(?<!\d)(\d{1,3})\s*주차', text))
-    values.extend(int(week) for week in re.findall(r'제\s*(\d{1,3})\s*주', text))
-    return list(dict.fromkeys(values))
+        for group, word in enumerate(match.groups(), start=1):
+            if word:
+                number = _WEEK_WORDS[word] if word in _WEEK_WORDS else int(re.sub(r'(st|nd|rd|th)$', '', word))
+                mentions.append((match.start(group), number))
+    for match in re.finditer(r'(?<!\d)(\d{1,3})\s*주차|제\s*(\d{1,3})\s*주(?:차|(?=$|\W|[에는의를부터까지]))', text):
+        mentions.append((match.start(), int(match.group(1) or match.group(2))))
+    for match in _KOREAN_WEEK_EXPRESSION.finditer(text):
+        ordinal, order = match.groups()
+        number = _KOREAN_WEEK_ORDINALS[ordinal] if ordinal else _KOREAN_WEEK_ORDER.index(order) + 1
+        mentions.append((match.start(), number))
+    return list(dict.fromkeys(number for _, number in sorted(mentions)))
+
+
+def explicit_reporting_periods(text):
+    """Return the literal period values accepted by the schedule resolver."""
+    return [day.isoformat() for day in explicit_calendar_dates(text)] or explicit_week_numbers(text)
 
 
 WEEK_SCOPED_OPERATIONS = frozenset({

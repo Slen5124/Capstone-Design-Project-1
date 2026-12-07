@@ -7,22 +7,25 @@ from copilot_intent import Operation
 AnswerKind=Literal[
     'planned_task_dates','hq_completion_state','manager_progress','vision_progress','recorded_progress',
     'progress_comparison','progress_provenance','manager_report_text','original_task_evidence',
-    'task_rejection_reason','rejected_tasks_in_period','scheduled_task_list','scheduled_task_count',
-    'schedule_change_records','stored_report_pdf','stored_report_inventory','report_approval_state',
+    'task_rejection_reason','rejected_tasks_in_period','scheduled_task_list','scheduled_task_count','weekly_work_summary',
+    'original_schedule_pdf','schedule_change_records','stored_report_pdf','stored_report_inventory','report_approval_state',
     'report_material_readiness','photos_missing_from_saved_pdf','planned_project_period','actual_project_dates',
     'local_calendar_date','usage_instructions','concept_definition','input_requirements','required_permissions','past_conversation',
-    'greeting','thanks','acknowledgement','capabilities','clarification','unsupported','requested_write']
+    'recent_user_question','recent_assistant_answer','recent_exchange',
+    'greeting','thanks','acknowledgement','capabilities','clarification','unsupported','requested_write','general_knowledge']
 Population=Literal['all_scheduled_in_period','first_start_in_period','carried_from_before_period']
 TASK_KINDS={'planned_task_dates','hq_completion_state','manager_progress','vision_progress','recorded_progress',
             'progress_comparison','progress_provenance','manager_report_text','original_task_evidence','task_rejection_reason'}
-SCHEDULE_KINDS={'scheduled_task_list','scheduled_task_count'}
-SITE_KINDS=SCHEDULE_KINDS|{'rejected_tasks_in_period','stored_report_pdf','stored_report_inventory',
+SCHEDULE_KINDS={'scheduled_task_list','scheduled_task_count','weekly_work_summary'}
+RECENT_HISTORY={'recent_user_question':'question','recent_assistant_answer':'answer','recent_exchange':'both'}
+SITE_KINDS=SCHEDULE_KINDS|{'original_schedule_pdf','rejected_tasks_in_period','stored_report_pdf','stored_report_inventory',
     'report_approval_state','report_material_readiness','photos_missing_from_saved_pdf','planned_project_period',
-    'actual_project_dates','local_calendar_date','greeting','thanks','acknowledgement','capabilities','unsupported'}
+    'actual_project_dates','local_calendar_date','greeting','thanks','acknowledgement','capabilities','unsupported',
+    'general_knowledge','past_conversation'}|set(RECENT_HISTORY)
 
 def capability(kind,population='all_scheduled_in_period'):
     """One canonical mapping from semantic result to an existing read handler."""
-    simple={'planned_task_dates':'task_status','hq_completion_state':'task_status',
+    simple={'general_knowledge':'general_knowledge','original_schedule_pdf':'schedule_document','planned_task_dates':'task_status','hq_completion_state':'task_status',
             'original_task_evidence':'open_record','task_rejection_reason':'rejection_reason',
             'rejected_tasks_in_period':'weekly_rejections','schedule_change_records':'change_requests',
             'stored_report_pdf':'report_open','stored_report_inventory':'report_open',
@@ -32,8 +35,10 @@ def capability(kind,population='all_scheduled_in_period'):
             'past_conversation':'history','greeting':'greeting','thanks':'thanks','acknowledgement':'acknowledge',
             'capabilities':'capabilities','clarification':'clarify','unsupported':'unsupported','requested_write':'write_redirect'}
     out={'operation':simple.get(kind,'progress'),'semantic_target':kind}
+    if kind in RECENT_HISTORY:
+        out.update(operation='history',history_reference_only=True,history_reply=RECENT_HISTORY[kind])
     if kind in SCHEDULE_KINDS:
-        out.update(operation='schedule',list_mode='count' if kind=='scheduled_task_count' else 'list',
+        out.update(operation='schedule',list_mode={'scheduled_task_count':'count','weekly_work_summary':'summary'}.get(kind,'list'),
                    scope={'all_scheduled_in_period':'all','first_start_in_period':'starting','carried_from_before_period':'continuing'}[population])
     if kind in {'usage_instructions','concept_definition','input_requirements','required_permissions'}:
         out.update(operation='guide',guide_focus={'usage_instructions':'steps','concept_definition':'definitions','input_requirements':'submission_fields','required_permissions':'permissions'}[kind])

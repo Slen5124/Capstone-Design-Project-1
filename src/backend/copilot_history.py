@@ -68,8 +68,9 @@ def begin(s, site_code, actor, schedule_id, week, payload):
     with s.engine.begin() as c:
         ctx = s.scope(c, site_code, actor, schedule_id, roles={'field', 'hq', 'viewer'}, lock=True)
         a = s.table('question_archives')
-        rows = c.execute(query(s, ctx, week).order_by(a.c.asked_at.desc()).limit(8)).mappings().all()
-        latest = read(s, rows[0]) if rows else None
+        recent = query(s, ctx, week).order_by(a.c.asked_at.desc())
+        latest_row = c.execute(recent.limit(1)).mappings().first()
+        latest = read(s, latest_row) if latest_row else None
         own = c.execute(query(s, ctx, week).where(a.c.id == payload.request_id)).mappings().first()
         now = utc(s.clock())
         document = read(s, own) if own else None
@@ -85,7 +86,7 @@ def begin(s, site_code, actor, schedule_id, week, payload):
         else:
             if c.execute(select(a.c.id).where(a.c.id == payload.request_id)).first():
                 fail(409, '질문 요청 번호를 새로 생성해 주세요.')
-            if latest and latest['status'] in {'pending', 'retryable'} and datetime.fromisoformat(latest['lease_until']) > now:
+            if latest and latest['status'] == 'pending' and datetime.fromisoformat(latest['lease_until']) > now:
                 fail(409, '이 대화의 이전 답변을 작성 중입니다. 잠시 후 다시 질문해 주세요.')
             asked = max(now, datetime.fromisoformat(latest['asked_at']) + timedelta(microseconds=1)) if latest else now
             document = {'version': 1, 'conversation_id': scope_id(ctx, week), 'request_id': str(payload.request_id),
@@ -96,29 +97,54 @@ def begin(s, site_code, actor, schedule_id, week, payload):
                         attempt_id=str(uuid4()), error=None)
         write(s, c, ctx, document, existing=bool(own))
         # History is exclusively server-owned; client-supplied assistant claims are ignored.
-        prior = [read(s, row) for row in reversed(rows) if str(row['id']) != document['request_id']]
-        prior = [item for item in prior if item['status'] == 'complete'][-5:]
+        prior = recent.where(a.c.asked_at < datetime.fromisoformat(document['asked_at']))
         history, recent_ids, contexts, size = [], [], [], 0
-        for item in reversed(prior):
-            pair = [{'role': 'user', 'content': item['question']},
-                    {'role': 'assistant', 'content': item['answer'][:3000]}]
-            if schedule_id is not None and item.get('query_plan'):
-                pair[1]['query_plan'] = item['query_plan']
-            if schedule_id is not None and item.get('clarification'):
-                pair[1]['clarification'] = item['clarification']
-            if schedule_id is not None and item.get('dialogue_state'):
-                pair[1]['dialogue_state'] = item['dialogue_state']
-            length = sum(len(turn['content']) for turn in pair)
-            if size + length > 12000:
-                break
-            history[0:0] = pair
-            recent_ids.append(item['request_id'])
-            contexts.append([record for record in item.get('source_records', [])
-                             if record.get('site_code') == site_code and
-                             record.get('schedule_id') == str(schedule_id) and record.get('week_start')])
-            size += length
+        with c.execute(prior).yield_per(8) as rows:
+            for row in rows.mappings():
+                item = read(s, row)
+                if item['status'] != 'complete':
+                    continue
+                pair = [{'role': 'user', 'content': item['question']},
+                        {'role': 'assistant', 'content': item['answer'][:3000]}]
+                if schedule_id is not None:
+                    for key in ('query_plan', 'clarification', 'dialogue_state'):
+                        if item.get(key):
+                            pair[1][key] = item[key]
+                length = sum(len(turn['content']) for turn in pair)
+                if size + length > 12000:
+                    break
+                history[0:0] = pair
+                recent_ids.append(item['request_id'])
+                contexts.append([record for record in item.get('source_records', [])
+                                 if record.get('site_code') == site_code and
+                                 record.get('schedule_id') == str(schedule_id) and record.get('week_start')])
+                size += length
+                if len(recent_ids) == 5:
+                    break
         # Preserve the nearest turn's task references, including ambiguity in a list answer.
         return ctx, document, history, recent_ids, next((group for group in contexts if group), []), False
+
+
+def previous_turn(s, ctx, week, current_id, *, offset=1, answered_only=False):
+    """Resolve a position in the caller's conversation before the current request."""
+    archive = s.table('question_archives')
+    scope = query(s, ctx, week)
+    with s.engine.connect() as c:
+        current = c.execute(scope.where(archive.c.id == current_id)).mappings().first()
+        if current is None:
+            return None
+        before = scope.where(archive.c.asked_at < current['asked_at']).order_by(archive.c.asked_at.desc())
+        if not answered_only:
+            row = c.execute(before.offset(offset - 1).limit(1)).mappings().first()
+            return read(s, row) if row else None
+        with c.execute(before).yield_per(8) as rows:
+            for row in rows.mappings():
+                turn = read(s, row)
+                if turn['status'] == 'complete' and turn.get('answer'):
+                    offset -= 1
+                    if offset == 0:
+                        return turn
+    return None
 
 
 def finish(s, actor, document, *, result=None, retryable=False):

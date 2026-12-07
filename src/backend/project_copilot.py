@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, quote
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Request, HTTPException, Query
 from fastapi.security import HTTPBearer
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import MetaData, Table, and_, func, or_, select
 
 from project_copilot_models import CopilotQuestion
 from project_report_material import build_material, instant, latest_observations
@@ -49,6 +49,7 @@ EN_STATUS = {
     'observation_review_pending': 'Awaiting AI observation review', 'ai_observation_accepted': 'AI observation accepted',
 }
 EN_SOURCES = {
+    'schedule_document': 'Original schedule PDF',
     'weekly_schedule': 'Weekly schedule and task status', 'task_status': 'Weekly schedule and task status',
     'project_period': 'Current project schedule',
     'weekly_rejections': 'Field evidence and HQ review history', 'rejection_reason': 'Field evidence and HQ review history',
@@ -358,6 +359,7 @@ def change_requests(s, c, ctx, source_task_ids=(), weeks=(), status='all'):
 
 
 SOURCE_LABELS = {
+    'schedule_document': '원본 공정표 PDF',
     'weekly_schedule': '주간 공정표·작업 상태',
     'project_period': '전체 공정표 적용 일정',
     'archive_inventory': 'AWS 원본 사진·분석 JSON 보관 목록',
@@ -380,6 +382,60 @@ SOCIAL_ANSWERS = {
 }
 TASK_OPERATIONS = {'task_status', 'progress', 'compare_progress', 'rejection_reason', 'open_record'}
 CLARIFY = '확인할 내용이 명확하지 않습니다. 어떤 작업이나 주차를 말씀하시는지 알려주세요.'
+
+
+def schedule_sources_table(s):
+    tables = s.tables() if callable(s.tables) else s.tables
+    if 'schedule_sources' in tables:
+        return tables['schedule_sources']
+    return Table('schedule_sources', MetaData(), autoload_with=s.engine, resolve_fks=False)
+
+
+def schedule_pdf_row(s, c, ctx, file_id):
+    sources, files = schedule_sources_table(s), s.table('files')
+    row = c.execute(select(files).join(sources, sources.c.file_id == files.c.id).where(
+        sources.c.schedule_id == ctx['schedule']['id'], files.c.id == file_id,
+        files.c.site_id == ctx['site']['id'], files.c.kind == 'schedule_pdf',
+        files.c.status == 'ready').limit(1)).mappings().first()
+    if row is None:
+        fail(404, '이 공정표에 연결된 원본 일정표 PDF를 찾을 수 없습니다.')
+    row = dict(row)
+    # Existing file authorization and integrity checks remain authoritative.
+    authorized = s.file(c, ctx, row['id'], kind='schedule_pdf')
+    path = s.verify_bytes(authorized)
+    with path.open('rb') as stream:
+        if stream.read(5) != b'%PDF-':
+            fail(409, '원본 일정표 PDF 형식을 확인할 수 없습니다.')
+    return row, path
+
+
+def schedule_documents(s, c, ctx):
+    sources, files = schedule_sources_table(s), s.table('files')
+    rows = c.execute(select(files.c.id).join(sources, sources.c.file_id == files.c.id).where(
+        sources.c.schedule_id == ctx['schedule']['id'], files.c.site_id == ctx['site']['id'],
+        files.c.kind == 'schedule_pdf', files.c.status == 'ready')
+        .order_by(sources.c.display_order, sources.c.id)).all()
+    records, visited, unavailable = [], set(), 0
+    site_code = quote(ctx['site']['code'], safe='')
+    for row in rows:
+        if row.id in visited:
+            continue
+        visited.add(row.id)
+        try:
+            file, _path = schedule_pdf_row(s, c, ctx, row.id)
+        except (HTTPException, OSError, ValueError):
+            unavailable += 1
+            continue
+        # Reuse the portal's supported, authenticated file-download API.
+        # schedule_pdf_row above has already checked schedule association and bytes.
+        url = f"/gateway/hq/api/v1/sites/{site_code}/files/{file['id']}"
+        records.append(source_record(ctx, 'schedule_pdf', record_id=str(file['id']),
+            document_kind='original_schedule', scope='full_schedule',
+            schedule_version=ctx['schedule'].get('version', ''),
+            download_url=url, filename=f"Schedule-{ctx['schedule']['id']}.pdf"))
+    return {'status': 'available' if records else 'unavailable' if unavailable else 'missing',
+            'scope': 'full_schedule', 'file_count': len(records),
+            'unavailable_count': unavailable, 'source_records': records}
 
 
 def report_status(s, c, ctx, start, mode_filter='all'):
@@ -728,6 +784,8 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
     sources, evidence, records = [], [], {}
     comparisons = []
     clarification = None
+    general_replies = []
+    question_plan = plan
     resuming = plan is not None and plan.continues_clarification
     en = english_question(payload.message) or (plan is not None and plan.language == 'en')
 
@@ -763,6 +821,17 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
         if plan is None:
             return local('질문의 조회 조건을 확인하지 못했습니다. 확인할 작업이나 주차를 알려주세요.', 'I could not determine what to look up. Please specify the task or reporting week.')
         operation = plan.operation
+        if operation == 'acknowledge':
+            return local('알겠어요. 확인된 자료만 사용하고, 자료가 없으면 없다고 말씀드릴게요.', 'Understood. I’ll use verified records and tell you when information is unavailable.')
+        if operation == 'general_knowledge':
+            from copilot_general import generate as general_answer
+            reply = general_answer(payload.message if len(question_plan.queries)==1 else (plan.request or payload.message),
+                lambda messages,schema:call_qwen(qwen_config(),messages,[{'type':'function','function':{
+                    'name':'general_answer','description':'Answer stable general knowledge without business or live-data access.','parameters':schema}}]),
+                language='en' if en else 'ko', history=history)
+            general_replies.append(reply)
+            if reply.get('source'):sources.append(reply['source'])
+            return reply['answer']
         if operation == 'acknowledge':
             return local('알겠어요. 확인된 자료만 사용하고, 자료가 없으면 없다고 말씀드릴게요.', 'Understood. I’ll use verified records and tell you when information is unavailable.')
         if operation in SOCIAL_ANSWERS:
@@ -820,19 +889,53 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
                 return local('도우미는 등록된 자료를 조회할 수 있습니다. 자료 제출이나 상태 변경은 해당 화면에서 직접 처리해 주세요.', 'I can look up the records. Use the appropriate page to submit evidence or make changes.') + '\n\n' + guide
             return guide
         if operation == 'history':
+            if plan.history_reference_only:
+                turn = chat_store.previous_turn(s, ctx, selected, payload.request_id,
+                    offset=plan.history_match or 1, answered_only=plan.history_reply == 'answer')
+                if not turn:
+                    return local('이 매장·주차 대화에 요청하신 이전 기록이 없어요.',
+                                 'There is no earlier matching turn in this site and week’s conversation.')
+                sources.append(local('저장된 대화 기록','Stored conversation history'))
+                evidence.append({'type':'history','data':{'request_id':turn['request_id'],'date':turn['asked_at']}})
+                if plan.history_reply == 'question':
+                    return local(f"이 대화에서 앞서 이렇게 질문하셨어요.\n\n{turn['question']}",
+                                 f"You asked this earlier in this conversation:\n\n{turn['question']}")
+                if plan.history_reply == 'answer':
+                    return local(f"이 대화에서 앞서 이렇게 답했어요.\n\n{turn['answer']}",
+                                 f"I answered this earlier in this conversation:\n\n{turn['answer']}")
+                if turn['status'] == 'complete' and turn.get('answer'):
+                    return local(f"질문: {turn['question']}\n\n답변: {turn['answer']}",
+                                 f"Question: {turn['question']}\n\nAnswer: {turn['answer']}")
+                return local(f"앞선 질문은 ‘{turn['question']}’이고, 저장된 답변은 없어요.",
+                             f"The earlier question was ‘{turn['question']}’. There is no saved answer for it.")
             if plan.history_match and plan.history_match <= len(history) // 2 and (
-                    os.getenv('ALO_COPILOT_SEMANTIC_SEARCH') != '1' or plan.history_reference_only):
+                    os.getenv('ALO_COPILOT_SEMANTIC_SEARCH') != '1'):
                 question, reply = history[-2 * plan.history_match:][:2]
                 sources.append((EN_SOURCES if en else SOURCE_LABELS)['history'])
                 return local(f"이 대화에서 ‘{question['content']}’에 이렇게 답했어요.\n\n{reply['content']}", f"My earlier answer to ‘{question['content']}’ was:\n\n{reply['content']}")
             excluded = [] if os.getenv('ALO_COPILOT_SEMANTIC_SEARCH') == '1' else recent_ids
-            hits = chat_search.search(s, ctx, plan.history_topic or payload.message, excluded, semantic_question=payload.message)
+            hits = chat_search.search(s, ctx, plan.history_topic or payload.message, excluded,
+                semantic_question=payload.message, exact_topic=confirmed_mention(plan.history_topic,payload.message))
             if not hits:
                 return local('관련된 이전 대화가 확인되지 않습니다. 기억나는 작업명이나 주제를 알려주세요.', 'No related conversation was found. Please provide a task name or topic.')
             sources.append((EN_SOURCES if en else SOURCE_LABELS)['history'])
             evidence.extend({'type': 'history', 'data': item} for item in hits)
             return '\n\n'.join(local(f"{item['date']} 대화에서 ‘{item['question']}’에 이렇게 답했어요.\n{item['answer']}",
                                         f"On {item['date']}, my answer to ‘{item['question']}’ was:\n{item['answer']}") for item in hits)
+
+        if operation == 'schedule_document':
+            with s.engine.connect() as c:
+                data = collect(operation, schedule_documents(s, c, ctx))
+            if data['status'] != 'available':
+                return local(
+                    '현재 공정표에 연결된 원본 일정표 PDF를 열 수 없어요.' if data['status']=='unavailable' else '현재 공정표에 연결된 원본 일정표 PDF가 없어요.',
+                    'The linked original schedule PDF cannot be opened.' if data['status']=='unavailable' else 'No original schedule PDF is linked to the current schedule.')
+            links = [record['download_url'] for record in records.values() if record['type']=='schedule_pdf']
+            intro = local('현재 공정표에 연결된 원본 일정표 PDF를 찾았어요. 아래 일정표 PDF 링크에서 열거나 다운로드할 수 있어요.',
+                          'I found the original schedule PDF linked to this schedule. Open or download it using the schedule PDF link below.')
+            scope = local('전체 공정표 원본이며, 선택 주차만 따로 만든 PDF는 아니에요. 이후 승인된 변경 사항은 현재 간트 일정 화면과 다를 수 있어요.',
+                          'This is the original full schedule, rather than a new PDF for the selected week. Later approved changes may differ from this original.')
+            return intro + '\n\n' + '\n'.join(links) + '\n\n' + scope
 
         if operation == 'local_date':
             zone = ctx['site']['timezone']
@@ -978,6 +1081,8 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
         verified = verified[:9600].rsplit('\n', 1)[0] + local('\n나머지는 원본 보기에서 확인하세요.', '\nOpen the sources to see the remaining details.')
     suggestions = {'content': json.dumps({'answer': verified, 'suggestions': plan.suggestions})} if plan else {}
     result = final_content(suggestions, payload.message, verified_text=verified, language='en' if en else 'ko')
+    if general_replies:
+        result.update(suggestions=general_replies[-1]['suggestions'],suggestion_source='general_knowledge')
     recalls = [item['data']['request_id'] for item in evidence if item['type'] == 'history']
     if recalls:
         result['recalled_turn_ids'] = recalls
