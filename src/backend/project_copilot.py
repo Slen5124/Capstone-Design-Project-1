@@ -245,8 +245,71 @@ def weekly_rejections(s, c, ctx, week_start, basis='submission'):
     return {'week_start': week_start.isoformat(), 'basis': basis, 'task_count': len(by_task), 'items': items, 'source_records': records}
 
 
+def prior_progress(s, c, ctx, events, before, sources, tz):
+    task = ctx['task']
+    task_keys = {'task_id': str(task['id']), 'task_name': task['task_name']}
+    latest = []
+    if sources != 'ai':
+        reviews = {e['target_event_id']: e['event_type'] for e in events
+                   if e['event_type'] in {'review_accept', 'review_reject', 'completion_confirm'}}
+        submissions = []
+        for e in events:
+            if (e['event_type'] not in {'submission', 'resubmission'}
+                    or reviews.get(e['id']) == 'review_reject'):
+                continue
+            try:
+                captured = instant(e['details']['captured_at']).astimezone(tz).date()
+            except (KeyError, ValueError, TypeError):
+                continue
+            value = facts.percent(e['details'].get('progress_percent'))
+            if captured < before and value is not None and submission_day(e, tz, monday(captured)):
+                submissions.append((captured, value, e))
+        if submissions:
+            day, value, row = max(reversed(submissions), key=lambda item: item[0])
+            latest.append(({'date': str(day), 'value': float(value), 'source': 'manager'},
+                           source_record(ctx, 'manager_submission', **task_keys, week_start=str(monday(day)),
+                                         record_id=str(row['id']), submission_attempt=row['details'].get('attempt'))))
+    if sources != 'manager':
+        from project_daily_review import daily_review_state
+
+        observations, daily = s.table('task_observations'), s.table('daily_records')
+        select_prior = (select(observations, daily.c.observation_date)
+                        .join(daily, daily.c.id == observations.c.daily_record_id)
+                        .where(observations.c.task_id == task['id'], observations.c.site_id == ctx['site']['id'],
+                               observations.c.schedule_id == ctx['schedule']['id'], daily.c.site_id == ctx['site']['id'],
+                               daily.c.observation_date < before, observations.c.created_at <= s.clock())
+                        .order_by(daily.c.observation_date.desc(), observations.c.revision.desc(),
+                                  observations.c.created_at.desc(), observations.c.id.desc()))
+        if latest:
+            select_prior = select_prior.where(daily.c.observation_date >= date.fromisoformat(latest[0][0]['date']))
+        reviews = {e['observation_id']: e['event_type'] for e in events
+                   if e['event_type'] in {'review_accept', 'review_reject'}}
+        seen = set()
+        for item in c.execute(select_prior).mappings():
+            key = item['daily_record_id'], item['target_key'], item['view_key']
+            if key in seen:
+                continue
+            seen.add(key)
+            if (item['status'] != 'observed' or item['installed_ratio'] is None
+                    or reviews.get(item['id']) == 'review_reject'):
+                continue
+            if daily_review_state(s, c, ctx['site']['id'], item['daily_record_id']):
+                continue
+            value = facts.percent(round(item['installed_ratio'] * 100, 2))
+            if value is None:
+                continue
+            day = item['observation_date']
+            latest.append(({'date': str(day), 'value': float(value), 'source': 'ai',
+                            'target': item['target_key'], 'view': item['view_key']},
+                           source_record(ctx, 'ai_observation', **task_keys, week_start=str(monday(day)),
+                                         record_id=str(item['id']), target=item['target_key'], date=str(day))))
+            break
+    last_day = max((entry['date'] for entry, _ in latest), default=None)
+    return [(entry, source) for entry, source in latest if entry['date'] == last_day]
+
+
 def task_detail(s, c, ctx, source_task_id, week_start, *, include_rejection=False,
-                submission_attempt=None, rejection_only=False, include_progress=False, en=False):
+                submission_attempt=None, rejection_only=False, include_progress=False, fallback_source=None, en=False):
     task_id = str(source_task_id).strip()
     tasks = s.table('schedule_tasks')
     row = c.execute(select(tasks).where(tasks.c.schedule_id == ctx['schedule']['id'],
@@ -303,6 +366,10 @@ def task_detail(s, c, ctx, source_task_id, week_start, *, include_rejection=Fals
     for obs in observations.values():
         records.append(source_record(ctx, 'ai_observation', **task_keys, record_id=str(obs['id']),
                                      target=obs['target_key'], date=obs['observation_date'].isoformat()))
+    if fallback_source and not facts.readings(result, fallback_source, en):
+        previous = prior_progress(s, c, task_ctx, events, week_start, fallback_source, tz)
+        result['prior_progress'] = [reading for reading, _ in previous]
+        records.extend(record for _, record in previous)
     if include_rejection:
         result['rejected_submission'] = None
         for event in reversed(events):
@@ -1054,7 +1121,9 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
                             ('task_status' if operation in {'task_status', 'schedule'} else 'task_detail'),
                             task_detail(s, c, ctx, task_id, day, include_rejection=rejection,
                                         submission_attempt=plan.submission_attempt, rejection_only=rejection,
-                                        include_progress=operation in {'progress', 'compare_progress'}, en=en))
+                                        include_progress=operation in {'progress', 'compare_progress'},
+                                        fallback_source=plan.progress_source if operation == 'progress'
+                                        and plan.answer_detail == 'reading' and plan.submission_attempt is None else None, en=en))
                     for day in weeks]
             if any(not row.get('found') for row in data):
                 return local('현재 매장의 공정표에서 해당 작업을 찾을 수 없습니다. 작업명이나 ID를 확인해 주세요.', 'That task was not found in this site’s schedule. Please check the name or ID.')

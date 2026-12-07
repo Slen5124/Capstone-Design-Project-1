@@ -1,6 +1,8 @@
 import json
 import os
+from datetime import timedelta
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 
@@ -116,3 +118,46 @@ def test_explicit_missing_task_id_is_reported_without_substituting_another_task(
                         QueryPlan(operation='progress', task='999', bindings_resolved=True))
     assert '현재 매장의 공정표에서 해당 작업을 찾을 수 없습니다' in result['answer']
     assert calls == 0
+
+
+def test_missing_week_uses_last_same_task_submission_with_actual_source(app):
+    app.submit(progress=100)
+    app.add('task_events', id=uuid4(), site_id=app.site, schedule_id=app.schedule, task_id=app.tasks['manager'],
+            actor_id=app.field, event_type='submission', occurred_at=app.now, body='Future fixture',
+            details={'captured_at': '2025-03-12T12:00:00-07:00', 'progress_percent': 14, 'attempt': 2})
+    week = app.start + timedelta(days=7)
+    result, calls = ask(app, '2주차 4번 작업의 진행률은?',
+                        QueryPlan(operation='progress', task='4', weeks=[2], progress_source='manager',
+                                  bindings_resolved=True), week=week)
+    assert calls == 0
+    assert '2주차' in result['answer']
+    assert '1주차' in result['answer']
+    assert '100%' in result['answer']
+    assert '2025-02-21' in result['answer']
+    assert '현장 관리자 제출' in result['answer']
+    assert '14%' not in result['answer']
+    records = [source for source in result['source_records'] if source['type'] == 'manager_submission']
+    assert [(source['task_id'], source['week_start']) for source in records] == [(str(app.tasks['manager']), str(app.start))]
+
+
+def test_ai_falls_back_only_to_available_ai_reading_for_similar_task(app):
+    app.submit(progress=100)
+    oid = app.observe('wall', index=2, value=.58)
+    app.observe('floor', index=3, value=.92)
+    result, _ = ask(app, 'Week two AI installation progress for task 1?',
+                    QueryPlan(operation='progress', task='1', weeks=[2], progress_source='ai',
+                              bindings_resolved=True), language='en')
+    assert '58%' in result['answer']
+    assert '2025-02-19' in result['answer']
+    assert 'AI observation' in result['answer']
+    assert '100%' not in result['answer'] and '92%' not in result['answer']
+    sources = [source['record_id'] for source in result['source_records'] if source['type'] == 'ai_observation']
+    assert sources == [str(oid)]
+
+
+def test_available_week_value_skips_prior_fallback(app):
+    app.submit(progress=75)
+    result, _ = ask(app, '작업 4의 이번 주 진행률은?',
+                    QueryPlan(operation='progress', task='4', weeks=[1], bindings_resolved=True))
+    assert '75%' in result['answer']
+    assert '마지막으로 확인된 수치' not in result['answer']

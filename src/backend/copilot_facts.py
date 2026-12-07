@@ -90,6 +90,21 @@ def task_label(data, en=False):
     return f"{data['task_name']} ({'Task ID' if en else '작업 ID'} {data['source_task_id']})"
 
 
+def prior_progress_line(reading, origin, en=False):
+    day = date.fromisoformat(reading['date'])
+    start = day - timedelta(days=day.weekday())
+    week = week_label(str(start), origin, en)
+    value = number(percent(reading['value']))
+    if reading['source'] == 'manager':
+        label = 'site manager submission' if en else '현장 관리자 제출'
+    else:
+        view = f"{reading['target']} / {reading['view']}"
+        label = f'AI observation ({view})' if en else f'AI 관측 ({view})'
+    if en:
+        return f'The last available reading before that week was {value}% on {day} ({week}), from a {label}.'
+    return f'해당 주차 이전에 마지막으로 확인된 수치는 {week}의 {value}%예요. 기록 날짜는 {day}, 출처는 {label}입니다.'
+
+
 def progress_answer(details, origin, *, source='both', include=(), compare=False, en=False):
     rows = sorted(details, key=lambda d: d['week_start'])
     title = task_label(rows[0], en)
@@ -134,6 +149,7 @@ def progress_answer(details, origin, *, source='both', include=(), compare=False
                 label_ko = {'ai': '비전 설치율', 'manager': '현장 관리자 진행률'}.get(source, '진행률')
                 parts.append(f'I couldn’t find {label_en} for {title} in {week}.' if en else
                              f'{week}에 {title}의 {label_ko} 수치를 확인할 수 없어요.')
+                parts.extend(prior_progress_line(prior, origin, en) for prior in row.get('prior_progress', []))
                 if source == 'ai' and row.get('historical_observations'):
                     values = {key: item for key, item in readings(row, 'both', en).items() if key[0] == 'historical'}
             for key, item in values.items():
