@@ -807,13 +807,15 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
             sources.append(name)
         return data
 
-    def remember_clarification(needs):
+    def remember_clarification(needs, candidate_ids=()):
         nonlocal clarification
         if plan is None or len(plan.queries) != 1:
             return
         scope = clarification_scope(payload.message, catalog)
         if resuming and pending:
             scope = {key: values or pending[key] for key, values in scope.items()}
+        if candidate_ids:
+            scope['task_ids'] = list(candidate_ids)
         clarification = {'needs': needs, **scope}
 
     def answer(query):
@@ -839,6 +841,17 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
         if operation == 'unsupported':
             return local('현재 선택한 매장의 자료만 확인할 수 있어요. 다른 매장은 홈 지도나 왼쪽 매장 목록에서 먼저 선택해 주세요. 해당 매장 조회 권한도 필요해요.', 'I can look up records only for the selected site. Select another store from the home map or left-hand site list first; your account also needs access to that store.')
         if operation == 'clarify':
+            if plan.candidate_task_ids:
+                titles = {str(task_id): title for task_id, title, _, _ in catalog}
+                candidates = [key for key in plan.candidate_task_ids if key in titles]
+                if candidates:
+                    remember_clarification('task', candidates)
+                    names = '\n'.join(f'• {titles[key]} (ID {key})' for key in candidates)
+                    source = local('현재 공정표', 'Current schedule')
+                    if source not in sources:
+                        sources.append(source)
+                    return local('현재 공정표에서 관련 작업을 찾았어요. 어느 작업을 말씀하신 건가요?',
+                                 'I found these related tasks in the current schedule. Which one did you mean?') + '\n\n' + names
             named = clarification_scope(payload.message, catalog)['task_ids']
             if not named and resuming and pending:
                 named = pending['task_ids']
@@ -974,6 +987,12 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
         if operation in TASK_OPERATIONS and not task_id:
             remember_clarification('task')
             return local('확인할 작업명이 명확하지 않습니다. 작업명이나 작업 ID를 알려주세요.', 'Please specify the task name or ID.')
+
+        if plan.semantic_target == 'task_identity' and task_id:
+            title = next(name for key, name, _, _ in catalog if str(key) == task_id)
+            sources.append(local('현재 공정표', 'Current schedule'))
+            return local(f'현재 공정표에서 {title}의 작업 ID는 {task_id}예요.',
+                         f'In the current schedule, the task ID for {title} is {task_id}.')
 
         weeks = resolve_weeks(plan.weeks, selected=selected, origin=origin, referenced=referenced)
         if weeks is None:
@@ -1363,7 +1382,8 @@ Keep the answer short, and identify AWS original photo/archive inventory as the 
             with s.engine.connect() as c:
                 tasks = s.table('schedule_tasks')
                 rows = c.execute(select(tasks.c.id, tasks.c.source_task_id, tasks.c.task_name,
-                                        tasks.c.surface_type, tasks.c.start).where(
+                                        tasks.c.surface_type, tasks.c.category_codes,
+                                        tasks.c.start, tasks.c.finish).where(
                     tasks.c.schedule_id == ctx['schedule']['id']
                 ).order_by(tasks.c.display_order, tasks.c.id)).all()
             starts = [row.start for row in rows if row.start]
@@ -1380,8 +1400,9 @@ Keep the answer short, and identify AWS original photo/archive inventory as the 
                         'parameters':schema}}])
                 site={'name':ctx['site']['name'],'code':site_code,'role':ctx['role']}
                 if contract:
-                    from copilot_request import resolve_request
+                    from copilot_request import add_task_choices, resolve_request
                     plan,analysis=resolve_request(payload.message,history,catalog,selected_week,origin,site,ask_structured)
+                    plan = add_task_choices(plan, payload.message, analysis, [row._mapping for row in rows], ask_structured)
                 else:
                     plan,analysis=resolve(payload.message,history,catalog,selected_week,origin,site,
                         lambda messages:call_qwen(qwen_config(),messages,[]),ask_structured=ask_structured)

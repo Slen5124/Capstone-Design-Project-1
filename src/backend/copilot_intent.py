@@ -29,6 +29,7 @@ class QueryPlan(BaseModel):
     weeks: list[int | str] = Field(default_factory=list, max_length=2)
     task: str | int | None = None
     task_mention: str = Field(default='', max_length=120)
+    candidate_task_ids: list[str] = Field(default_factory=list, max_length=4)
     request: str = Field(default='', max_length=450)
     period_mention: str = Field(default='', max_length=120)
     archive_metric: Literal['summary', 'photos', 'json', 'first_date', 'last_date'] = 'summary'

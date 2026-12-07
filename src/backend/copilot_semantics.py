@@ -5,7 +5,7 @@ from copilot_context import ResolvedQuery,ResolvedTurn
 from copilot_intent import Operation
 
 AnswerKind=Literal[
-    'planned_task_dates','hq_completion_state','manager_progress','vision_progress','recorded_progress',
+    'task_identity','planned_task_dates','hq_completion_state','manager_progress','vision_progress','recorded_progress',
     'progress_comparison','progress_provenance','manager_report_text','original_task_evidence',
     'task_rejection_reason','rejected_tasks_in_period','scheduled_task_list','scheduled_task_count','weekly_work_summary',
     'original_schedule_pdf','schedule_change_records','stored_report_pdf','stored_report_inventory','report_approval_state',
@@ -14,7 +14,7 @@ AnswerKind=Literal[
     'recent_user_question','recent_assistant_answer','recent_exchange',
     'greeting','thanks','acknowledgement','capabilities','clarification','unsupported','requested_write','general_knowledge']
 Population=Literal['all_scheduled_in_period','first_start_in_period','carried_from_before_period']
-TASK_KINDS={'planned_task_dates','hq_completion_state','manager_progress','vision_progress','recorded_progress',
+TASK_KINDS={'task_identity','planned_task_dates','hq_completion_state','manager_progress','vision_progress','recorded_progress',
             'progress_comparison','progress_provenance','manager_report_text','original_task_evidence','task_rejection_reason'}
 SCHEDULE_KINDS={'scheduled_task_list','scheduled_task_count','weekly_work_summary'}
 RECENT_HISTORY={'recent_user_question':'question','recent_assistant_answer':'answer','recent_exchange':'both'}
@@ -25,7 +25,7 @@ SITE_KINDS=SCHEDULE_KINDS|{'original_schedule_pdf','rejected_tasks_in_period','s
 
 def capability(kind,population='all_scheduled_in_period'):
     """One canonical mapping from semantic result to an existing read handler."""
-    simple={'general_knowledge':'general_knowledge','original_schedule_pdf':'schedule_document','planned_task_dates':'task_status','hq_completion_state':'task_status',
+    simple={'general_knowledge':'general_knowledge','original_schedule_pdf':'schedule_document','task_identity':'task_status','planned_task_dates':'task_status','hq_completion_state':'task_status',
             'original_task_evidence':'open_record','task_rejection_reason':'rejection_reason',
             'rejected_tasks_in_period':'weekly_rejections','schedule_change_records':'change_requests',
             'stored_report_pdf':'report_open','stored_report_inventory':'report_open',
