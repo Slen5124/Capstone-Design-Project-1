@@ -58,15 +58,6 @@ EN_SOURCES = {
     'guide': 'Site user guide', 'history': 'Saved conversation', 'archive_inventory': 'AWS photo and vision archive inventory',
     'report_task_photos': 'Stored weekly report PDF',
 }
-EN_GUIDES = {
-    'scope': 'The assistant reads schedules, work status, evidence, and reports for the selected site. Use the relevant page to submit evidence or make changes.',
-    'schedule': 'Open the Gantt Schedule tab and select a reporting week. Applied dates include schedule changes that have been put into effect.',
-    'review': 'Open Task Review, select a reporting week, and choose a task to see its evidence and review history.',
-    'submission': 'Open the Site Manager screen and select the task. Attach a photo, enter progress, and submit. If the submission was rejected, open the review reason and submit the replacement photo.',
-    'changes': 'Open Schedule and Work Change Requests, select the task, and enter the proposed dates and reason. HQ reviews the request before the schedule can be updated.',
-    'reports': 'Open the site’s Weekly Reports tab and select the week you want. If a PDF already exists, choose “생성된 PDF 열기” (Open generated PDF). To make one, choose “초안 만들기 · PDF” (Create draft PDF) or, once all required evidence is in, “최종 보고서 만들기” (Create final report). When generation finishes, choose “생성된 PDF 열기”.',
-    'history': 'Open the Project Assistant to see saved messages for the current site and reporting week.',
-}
 EN_SOCIAL = {
     'greeting': 'Hello! How can I help with your site?',
     'thanks': 'You’re welcome! Let me know if you need anything else.',
@@ -85,15 +76,8 @@ def presentation_language(payload: CopilotQuestion, inferred=None):
     return 'en' if inferred == 'en' or english_question(payload.message) else 'ko'
 
 
-
-GUIDE = Path(__file__).with_name('docs') / 'SITE_COPILOT_GUIDE.md'
 LOGGER = logging.getLogger(__name__)
 TASK_ALIASES = {}
-GUIDE_HEADINGS = {
-    'scope': ('답변 범위',), 'schedule': ('간트 일정 확인',), 'review': ('작업별 검토',),
-    'submission': ('현장 관리자 제출',), 'changes': ('일정·작업 변경 요청',),
-    'reports': ('주간 보고서',), 'history': ('대화 내역과 이어지는 추천 질문',),
-}
 
 
 def source_record(ctx, kind, **keys):
@@ -147,23 +131,6 @@ def call_qwen(config, messages, tools):
         return message
     except (KeyError, IndexError, TypeError, ValueError):
         fail(502, 'Qwen 응답 형식을 확인하지 못했습니다. 잠시 후 다시 시도하세요.')
-
-
-def guide_excerpt(topic):
-    """Select the requested section of the current operating guide."""
-    try:
-        sections = re.split(r'(?m)^##\s+', GUIDE.read_text(encoding='utf-8'))
-    except OSError:
-        return '운영 안내 문서를 불러오지 못했습니다.'
-    headings = GUIDE_HEADINGS[topic]
-    if topic == 'scope':
-        headings += ('도우미가 할 수 없는 일',)
-    chosen = []
-    for section in sections[1:]:
-        title, _, body = section.partition('\n')
-        if title.strip() in headings:
-            chosen.append(f'{title.strip()}\n{body.strip()}')
-    return '\n\n'.join(chosen) or '해당 기능 안내가 없습니다.'
 
 
 def weekly_snapshot(s, c, ctx, week_start, scope='all', status_filter='all', en=False):
@@ -967,11 +934,9 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
             }
             return local(*questions.get(needs, (CLARIFY, 'What would you like me to check or help you do?')))
         if operation in {'guide', 'write_redirect'}:
+            from copilot_context_guides import website_guide
             sources.append((EN_SOURCES if en else SOURCE_LABELS)['guide'])
-            guide = EN_GUIDES.get(plan.guide_topic,EN_GUIDES['scope']) if en else guide_excerpt(plan.guide_topic if plan.guide_topic in GUIDE_HEADINGS else 'scope')
-            if plan.guide_focus != 'general':
-                from copilot_context_guides import focused_guide
-                guide = focused_guide(plan.guide_topic,plan.guide_focus,ctx.get('role'),en) or guide
+            guide = website_guide(plan.guide_topic, plan.guide_focus, ctx.get('role'), en)
             if operation == 'write_redirect':
                 return local('도우미는 등록된 자료를 조회할 수 있습니다. 자료 제출이나 상태 변경은 해당 화면에서 직접 처리해 주세요.', 'I can look up the records. Use the appropriate page to submit evidence or make changes.') + '\n\n' + guide
             return guide

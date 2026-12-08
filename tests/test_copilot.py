@@ -15,6 +15,15 @@ def plan(operation, **fields):
 
 
 class CopilotPlanTests(unittest.TestCase):
+    def test_bundled_guide_matches_the_current_user_document(self):
+        from copilot_context_guides import BUNDLED_GUIDE, GUIDE_PATH, read_sections, website_guide
+
+        self.assertEqual(GUIDE_PATH.read_text(encoding='utf-8'), BUNDLED_GUIDE)
+        self.assertEqual(16, len(read_sections(BUNDLED_GUIDE)))
+        self.assertIn('Open original schedule PDF', website_guide('schedule', 'steps', 'hq', en=True))
+        self.assertIn('언어 설정 → English', website_guide('scope', 'steps', 'hq'))
+        self.assertIn('Load older messages', website_guide('history', 'steps', 'hq', en=True))
+
     def test_single_allowed_include_value_is_kept_and_validated(self):
         from copilot_intent import parse_plan
 
@@ -118,15 +127,31 @@ class CopilotTests(unittest.TestCase):
     def test_report_instructions_are_distinct_from_saved_report_status(self):
         path = self.f.base + '/copilot/ask'
         with patch.dict(os.environ, self.env), patch('project_copilot.call_qwen', side_effect=[
-            plan('guide', guide_topic='reports'), plan('guide', guide_topic='reports'), plan('report_status'),
+            plan('guide', guide_topic='reports', guide_focus='steps'), plan('guide', guide_topic='reports'), plan('report_status'),
         ]) as qwen:
-            for question in ('12주차 보고서 받아보고 싶은데 어떻게 하면 돼?', 'How do I download the Week 12 report?'):
+            for question, draft, open_pdf in (
+                ('12주차 보고서 받아보고 싶은데 어떻게 하면 돼?', '초안 PDF 생성 요청', '생성된 PDF 열기'),
+                ('How do I download the Week 12 report?', 'Request draft PDF', 'Open generated PDF'),
+            ):
                 reply = self.f.request('POST', path, {'message': question}).json()
-                self.assertIn('초안 만들기 · PDF', reply['answer'])
-                self.assertIn('생성된 PDF 열기', reply['answer'])
+                self.assertIn(draft, reply['answer'])
+                self.assertIn(open_pdf, reply['answer'])
             status = self.f.request('POST', path, {'message': '이미 생성된 보고서가 있어?'}).json()
             self.assertIn('생성 기록을 찾지 못했어요', status['answer'])
             self.assertEqual(3, qwen.call_count)
+
+    def test_write_redirect_retains_read_only_guidance_with_the_updated_guide(self):
+        path = self.f.base + '/copilot/ask'
+        with patch.dict(os.environ, self.env), patch(
+                'project_copilot.call_qwen', return_value=plan('write_redirect', guide_topic='reports')):
+            reply = self.f.request('POST', path, {
+                'message': '지금 최종 보고서를 생성해줘', 'answer_language': 'en',
+            })
+        self.assertEqual(200, reply.status_code, reply.text)
+        self.assertTrue(reply.json()['read_only'])
+        self.assertIn('Use the appropriate page', reply.json()['answer'])
+        self.assertIn('Request draft PDF', reply.json()['answer'])
+        self.assertEqual([], reply.json()['source_records'])
 
     def test_first_plan_can_clarify_goal_without_reading_records(self):
         path = self.f.base + '/copilot/ask'
