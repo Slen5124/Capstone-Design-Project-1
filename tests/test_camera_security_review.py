@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from test_camera_intake import camera, send
+from protected_file_fixtures import protected_files
 
 
 def test_bad_format_stale_time_and_cross_device_receipts(camera, monkeypatch):
