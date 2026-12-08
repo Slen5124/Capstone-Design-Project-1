@@ -92,16 +92,19 @@ const FieldAPI = (() => {
 
   };
 
-  function weekView(home,origin,now=new Date(),locale='ko'){
+  function weekView(home,origin,progress=null,locale='ko'){
     const week=weekNumber(home.period_start,origin),en=locale.startsWith('en');
-    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:home.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
-    const today=parts.year+'-'+parts.month+'-'+parts.day,todayWeek=weekNumber(today,origin);
-    const short=value=>value.slice(5).replace('-','.'),end=home.period_start.slice(0,4)===home.period_finish.slice(0,4)?short(home.period_finish):home.period_finish.replaceAll('-','.');
+    const short=value=>value.slice(5).replace('-','.'),range=(start,finish)=>short(start)+' — '+(start.slice(0,4)===finish.slice(0,4)?short(finish):finish.replaceAll('-','.'));
+    const referenceWeek=progress?.week,referenceStart=referenceWeek?weekStart(origin,referenceWeek):null;
+    const referenceFinish=referenceStart?date(referenceStart):null;if(referenceFinish)referenceFinish.setUTCDate(referenceFinish.getUTCDate()+6);
+    const referenceDay=progress?.date;
     return {week,weekLabel:en?'Week '+week:week+'주차',todoLabel:en?'Week '+week+' tasks':week+'주차 할 일',
       hint:en?'Review Week '+week+' tasks and report with photos and progress.':week+'주차 작업을 확인하고, 사진과 진행률로 보고하세요.',
-      backLabel:en?'Week '+week+' task list':week+'주차 작업 목록',range:short(home.period_start)+' — '+end,
-      todayWeek,todayCaption:en?'Today at site':'현장 오늘',todayLabel:new Intl.DateTimeFormat(en?'en-US':'ko-KR',{timeZone:home.timezone,month:'2-digit',day:'2-digit',weekday:'short'}).format(now),
-      todayWeekLabel:todayWeek<1?(en?'Before schedule start':'공정표 시작 전'):(en?'Schedule week '+todayWeek:'공정표 기준 '+todayWeek+'주차')};
+      backLabel:en?'Week '+week+' task list':week+'주차 작업 목록',range:range(home.period_start,home.period_finish),
+      referenceWeekLabel:referenceWeek?(en?'Week '+referenceWeek:referenceWeek+'주차'):'—',
+      referenceRange:referenceStart?range(referenceStart,referenceFinish.toISOString().slice(0,10)):'',
+      referenceCaption:progress?.basis==='demo'?(en?'Progress as of':'진행 기준'):(en?'Today at site':'현장 오늘'),
+      referenceDateLabel:referenceDay?referenceDay.replaceAll('-','.')+' ('+new Intl.DateTimeFormat(en?'en-US':'ko-KR',{timeZone:'UTC',weekday:'short'}).format(date(referenceDay))+')':'—'};
   }
   function adjacentWeek(choices,start,direction){
     const index=choices.findIndex(item=>item.start===start);
@@ -444,7 +447,10 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
   const weekLocale=()=>window.AlohaI18n?.locale?.()||document.documentElement.lang||'ko';
   function syncWeekDisplay(){
     const picker=$('#api-week');if(!picker)return null;
-    const view=home?FieldAPI.weekView(home,currentOrigin()||home.period_start,new Date(),weekLocale()):null;
+    const origin=currentOrigin()||home?.period_start;
+    const today=site?new Intl.DateTimeFormat('en-CA',{timeZone:site.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()):null;
+    const progress=home?AlohaTaskSummary.currentProgress(notificationTasks,origin,site.timezone,today):null;
+    const view=home?FieldAPI.weekView(home,origin,site.lifecycle_status==='closed'?{...progress,week:null}:progress,weekLocale()):null;
     if(view)picker.value=home.period_start;
     const index=picker.selectedIndex,busy=homeLoading||!view,en=weekLocale().startsWith('en');
     picker.disabled=busy;picker.setAttribute('aria-label',en?'Select week':'조회 주차 선택');
@@ -456,7 +462,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
     if(!view){$('[data-field-week-label]').textContent=en?'Select week':'조회 주차';$('[data-field-week-range]').textContent='';return null;}
     $('[data-field-week-label]').textContent=view.weekLabel;$('[data-field-week-range]').textContent=view.range;
     const summary=$('.field-week');summary.dataset.noTranslate='true';
-    summary.innerHTML='<strong>'+esc(view.weekLabel)+'</strong><span>'+esc(view.range)+'</span><small>'+esc(view.todayCaption)+'<br>'+esc(view.todayLabel)+'<br><span class="field-today-week">'+esc(view.todayWeekLabel)+'</span></small>';
+    summary.innerHTML='<strong>'+esc(view.referenceWeekLabel)+'</strong><span>'+esc(view.referenceRange)+'</span><small>'+esc(view.referenceCaption)+'<br>'+esc(view.referenceDateLabel)+'</small>';
     for(const [selector,text] of [['.field-section-title h2',view.todoLabel],['.field-section-title .eyebrow','WEEK '+String(view.week).padStart(2,'0')],['.field-title p:not(.eyebrow)',view.hint],['#field-back','← '+view.backLabel]]){
       const node=$(selector);if(node){node.dataset.noTranslate='true';node.textContent=text;}
     }
@@ -896,7 +902,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
 
       const aiObserving = AWSView.source(task)==='ai'&&task.status!=='confirmed';
 
-      $('#field-detail').innerHTML = '<button type="button" id="field-back" data-no-translate="true">← '+esc(FieldAPI.weekView(home,currentOrigin()||home.period_start,new Date(),weekLocale()).backLabel)+'</button><div class="field-detail-heading"><div><p class="eyebrow">WORK REPORT · ID '+esc(task.source_task_id||'—')+'</p><h2>'+esc(task.task_name)+'</h2></div><span class="field-pill">'+esc(labels[task.status])+'</span></div><p class="field-meta">계획 '+esc(task.planned_start)+' — '+esc(task.planned_finish)+'</p>'+
+      $('#field-detail').innerHTML = '<button type="button" id="field-back" data-no-translate="true">← '+esc(FieldAPI.weekView(home,currentOrigin()||home.period_start,null,weekLocale()).backLabel)+'</button><div class="field-detail-heading"><div><p class="eyebrow">WORK REPORT · ID '+esc(task.source_task_id||'—')+'</p><h2>'+esc(task.task_name)+'</h2></div><span class="field-pill">'+esc(labels[task.status])+'</span></div><p class="field-meta">계획 '+esc(task.planned_start)+' — '+esc(task.planned_finish)+'</p>'+
 
         (handoff?'<div class="field-handoff"><strong>AI 분석 확인 요청 · 현장 보완 필요</strong><b>'+esc(handoff.details.target_key)+'</b><p>'+esc(handoff.body)+'</p>'+(handoff.details.photo_file_id?'<button type="button" class="field-evidence-open" data-evidence-file="'+esc(handoff.details.photo_file_id)+'" aria-label="반려된 AI 원본 사진 크게 보기"><img data-evidence-thumb="'+esc(handoff.details.photo_file_id)+'" alt="반려된 AI 원본 사진"><span class="field-evidence-status">미리보기 불러오는 중…</span></button>':'')+'</div>':'')+
 
