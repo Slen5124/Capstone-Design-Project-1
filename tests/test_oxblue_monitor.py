@@ -16,6 +16,7 @@ import oxblue_monitor as monitor
 
 @pytest.fixture(autouse=True)
 def provisioned_monitor_files(tmp_path,protected_files):
+    protected_files(tmp_path/'ingress.json')
     protected_files(tmp_path/'collector-health.json')
     protected_files(tmp_path/'collector-config.json')
 
