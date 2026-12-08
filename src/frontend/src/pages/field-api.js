@@ -96,17 +96,30 @@ const FieldAPI = (() => {
     return {requested:ids.length,ready,failed:results.length-ready};
   }
   function contextControls(fixed){
-    return (fixed?'':'<label>매장<select id="api-site"></select></label><label>공정표<select id="api-schedule"></select></label>')+'<label>조회 주차<select id="api-week" aria-label="조회 주차"></select></label><a id="field-nav-link">현장 작업 목록</a>';
+    return (fixed?'':'<label>매장<select id="api-site"></select></label><label>공정표<select id="api-schedule"></select></label>')+'<label>조회 주차<select id="api-week" aria-label="조회 주차"></select></label>';
   }
   function pickSchedule(rows,assigned){
     if(assigned&&!rows.some(row=>row.id===assigned))throw Error('배정된 공정표를 확인할 수 없습니다. 다시 로그인해 주세요.');
     return assigned||rows[0]?.id||null;
   }
   const reported=task=>task.status!=='rejected'&&(!!task.latest_submission||task.status==='confirmed');
+  function submissionCheck(task,progress,locale='ko'){
+    if(!Number.isFinite(progress)||progress<0||progress>100)throw Error('진행률은 0~100 사이의 숫자여야 합니다.');
+    const context=task.submission_context,last=task.latest_submission?.details?.kind==='weekly_snapshot'?null:task.latest_submission;
+    const before=context?context.previous_progress_percent:last?.details?.progress_percent;
+    const completed=context?context.requires_completed_confirmation===true:task.status==='confirmed';
+    const decrease=Number.isFinite(before)&&progress<before,en=locale==='en',messages=[];
+    if(completed)messages.push(en?'HQ previously confirmed this task as completed. Submit new evidence for another review?':'본사에서 완료 확인한 작업입니다. 새 증빙으로 다시 보고하시겠습니까?');
+    if(decrease)messages.push(en?`Progress decreases from the previous report of ${before}% to ${progress}%. Submit this value?`:`진행률이 직전 보고 ${before}%에서 ${progress}%로 낮아집니다. 이 수치로 보고하시겠습니까?`);
+    return {title:en?'Confirm submission':'제출 내용 확인',message:messages.join('\n'),acceptLabel:en?'Confirm and submit':'확인하고 제출',cancelLabel:en?'Go back':'돌아가기',
+      confirmation:messages.length?{previous_submission_id:context?(context.previous_submission_id??null):(last?.id??null),
+        completion_event_id:context?.completion_event_id??null,completed_task:completed,progress_decrease:decrease}:null};
+  }
   function fieldWork(home,allTasks){
     const tasks=new Map();
     for(const task of home.tasks.filter(task=>!task.field_carryover))tasks.set(task.id,{...task,field_carryover:false});
     for(const task of allTasks.filter(task=>task.status==='rejected'||task.handoffs?.length))if(!tasks.has(task.id))tasks.set(task.id,{...task,field_carryover:true});
+    for(const task of allTasks.filter(task=>task.status==='confirmed'||task.submission_context?.is_reopened))if(!tasks.has(task.id))tasks.set(task.id,{...task,field_carryover:false});
     const rows=[...tasks.values()];
     return {...home,tasks:rows,counts:{...home.counts,total:rows.length,needs_field_action:rows.filter(t=>(t.handoffs?.length||['planned','rejected','field_confirmation_required'].includes(t.status))).length,review_pending:rows.filter(t=>['review_pending','completion_requested','observation_review_pending'].includes(t.status)).length}};
   }
@@ -127,7 +140,7 @@ const FieldAPI = (() => {
     }
     return null;
   }
-  return {date, monday, weekStart, weekNumber, weekChoices, scheduleOrigin, queryWeek, pickSite, link, submissionPhotos, renderPhotoEvidence, history, entryPhotoIds, prepareEntryPhotos,contextControls,pickSchedule,reported,fieldWork,rejectionNotifications,allTasks};
+  return {date, monday, weekStart, weekNumber, weekChoices, scheduleOrigin, queryWeek, pickSite, link, submissionPhotos, renderPhotoEvidence, history, entryPhotoIds, prepareEntryPhotos,contextControls,pickSchedule,reported,fieldWork,rejectionNotifications,allTasks,submissionCheck};
 })();
 if (typeof module !== 'undefined') module.exports = FieldAPI;
 (() => {
@@ -148,7 +161,6 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
   let api, sites = [], site, schedule, home, photoUrl, liveActions, generation=0,selectedTask=null,assignment;
   let activeFilter='all',refreshingNotifications=false,notificationTimer;
   let homeRequest=0,homeLoading=false,homeContext=null,reportDirty=()=>false;
-  let punchTasks=[],punchTaskSchedule=null;
   let reportFeedbackRequest=0;
   const seenRejections=new Set();
   let evidenceVersion=0,taskPhotos,closeEvidence;
@@ -178,7 +190,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
   }
   $('.field-footer').textContent = '운영 API 연결 · 입력한 인증값은 현재 페이지 메모리에만 보관합니다.';
   $('.field-brand').href = scopedLink('02-field-submission.html', {mode: awsMode ? 'aws' : 'api'});
-  $('.field-return').innerHTML = '<a id="field-nav-link" href="'+scopedLink('02-field-submission.html')+'">시연 화면으로 돌아가기</a>';
+  $('.field-return').innerHTML = '';
   const scheduleOrigins = new Map();
   let selectedWeek = initialWeek;
   const preload=AlohaTaskPreload.create();
@@ -194,7 +206,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
   const currentOrigin = () => scheduleOrigins.get(scheduleKey(schedule)) || null;
   const currentWeek = () => home && currentOrigin()
     ? FieldAPI.weekNumber(home.period_start, currentOrigin()) : selectedWeek;
-  const chatChanged=()=>{window.AlohaPunchIntegration?.update({api,site,role:'field',ready:!!home,page:'field',tasks:punchTasks,tasksComplete:punchTaskSchedule===schedule,scheduleId:schedule});window.dispatchEvent(new Event('aloha:context-changed'));};
+  const chatChanged=()=>{window.dispatchEvent(new Event('aloha:context-changed'));};
   window.AWSChatContext=()=>({api,site,schedule,role:site?.role||'field',mode:awsMode?'aws':'api',selected:selectedTask,ready:!!home,start:home?.period_start,week:home?currentWeek():null,name:site?displayName(site):'',openTask:async(id,w)=>{if(!home)return;const origin=currentOrigin()||FieldAPI.monday(home.period_start);const start=FieldAPI.weekStart(origin,w);if(home.period_start!==start){selectedWeek=w;await loadHome();}if(home)await openTask(id);}});
   const labels = {planned: '보고 전', ai_observing: 'AI 관측 중', field_confirmation_required: '현장 확인 필요',
     rejected: '보완 필요', confirmed: '완료 확인', accepted: '진행 보고 수락', review_pending: '본사 검토 중',
@@ -238,7 +250,6 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
     $('.field-layout').setAttribute('aria-busy','false');$('#field-load-status')?.remove();
     scheduleOrigins.clear();
     $('.field-brand').href=scopedLink('02-field-submission.html',{mode:awsMode ? 'aws' : 'api'});
-    if (!awsMode) $('#field-nav-link').href=scopedLink('02-field-submission.html');
     if (awsMode) $('.field-header > a:last-of-type').href='/login';
     $('#field-tasks').innerHTML='<p class="field-note">공정표를 불러오는 중…</p>';
     $('.field-title h1').textContent=displayName(site);
@@ -253,12 +264,12 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
     await loadHome();
   }
   function loadStatus(message,retry=false) {
-    let region=$('#field-load-status');if(!region){region=document.createElement('p');region.id='field-load-status';region.className='field-note';region.setAttribute('role','status');region.setAttribute('aria-live','polite');($('.field-return')||$('.field-title')).insertAdjacentElement('afterend',region)}
+    let region=$('#field-load-status');if(!region){region=document.createElement('p');region.id='field-load-status';region.className='field-note';region.setAttribute('role','status');region.setAttribute('aria-live','polite');$('.field-title').insertAdjacentElement('afterend',region)}
     region.innerHTML=esc(message)+(retry?' <button type="button" id="api-retry">다시 불러오기</button>':'');
     if(retry)$('#api-retry').onclick=loadHome;
   }
   function clearHome() {
-    punchTasks=[];punchTaskSchedule=null;
+
     clearEvidence();preload.cancel();home=null;homeContext=null;selectedTask=null;reportDirty=()=>false;
     if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;
     $('#field-report-feedback')?.remove();$('#field-notifications')?.remove();
@@ -299,7 +310,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
       if(keepDraft()){restoreDraft();return}
       const preserveDetail=retained&&home.period_start===loaded.period_start&&!!selectedTask;
       if(!preserveDetail){clearEvidence();preload.cancel();selectedTask=null;reportDirty=()=>false;if(photoUrl)URL.revokeObjectURL(photoUrl);photoUrl=null;++generation;current=generation;$('#field-detail').innerHTML='<div class="field-empty"><h2>보고할 작업을 선택하세요</h2></div>';document.body.classList.remove('field-report-open')}
-      punchTasks=rows.items;punchTaskSchedule=scheduleId;
+
       home=FieldAPI.fieldWork(loaded,rows.items);homeContext={api,code,schedule:scheduleId};
       $('#field-report-feedback')?.remove();
       $('#api-week').innerHTML = choices.map(item=>'<option value="'+item.start+'">'+item.label+'</option>').join('');
@@ -311,7 +322,6 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
       }).catch(()=>{if(active())document.body.dataset.entryReady='true';});
       const weekNumber = FieldAPI.weekNumber(home.period_start, origin || home.period_start); selectedWeek=weekNumber;
       if(awsMode)liveActions=AWSActions({api,session:{schedule_id:schedule},site,refresh:loadHome,onError:e=>U.toast(e.message),actor:'field',week:()=>currentWeek()});
-      if(awsMode){$('#field-nav-link').href=scopedLink('02-field-submission.html',{mode:'aws',week:weekNumber});$('#field-nav-link').textContent='현장 작업 목록';}
       $('.field-title h1').textContent = displayName(site);
       $('.field-title .eyebrow').textContent = String(site.code || '').toUpperCase() + ' · FIELD';
       const localToday=new Intl.DateTimeFormat('ko-KR',{timeZone:home.timezone,month:'2-digit',day:'2-digit',weekday:'short'}).format(new Date());
@@ -333,7 +343,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
     $('#field-stats').innerHTML=[['이번 주 할 일',home.counts.total],['내 확인 필요',home.counts.needs_field_action],['보고 완료',home.tasks.filter(FieldAPI.reported).length]].map(([label,n])=>'<div><span>'+label+'</span><strong>'+n+'<small>개</small></strong></div>').join('');
   }
   function renderNotifications(notify){
-    let region=$('#field-notifications');if(!region){region=document.createElement('section');region.id='field-notifications';region.className='field-notifications';region.setAttribute('aria-label','본사 알림');($('.field-return')||$('.field-title')).insertAdjacentElement('afterend',region)}
+    let region=$('#field-notifications');if(!region){region=document.createElement('section');region.id='field-notifications';region.className='field-notifications';region.setAttribute('aria-label','본사 알림');$('.field-title').insertAdjacentElement('afterend',region)}
     const notices=FieldAPI.rejectionNotifications(home.tasks),previous=region.querySelector('details'),open=previous?previous.open:true;
     const added=notices.filter(item=>!seenRejections.has(item.id));notices.forEach(item=>seenRejections.add(item.id));
     region.innerHTML=notices.length?'<details'+(open?' open':'')+'><summary><strong>본사 반려 '+notices.length+'건</strong><span>보완 후 다시 제출해 주세요.</span></summary><p class="field-note">반려된 작업은 원래 일정을 유지한 채 이번 주 할 일로 다시 표시됩니다.</p><div class="field-notification-list">'+notices.map(n=>'<button type="button" class="field-notification" data-rejected-task="'+esc(n.task_id)+'"><strong>ID '+esc(n.source_task_id||'—')+' · '+esc(n.task_name)+'</strong><span>'+esc(n.body)+'</span><small>'+(n.occurred_at?esc(evidenceDate(n.occurred_at))+' · ':'')+(n.carryover?'이월 보완 · ':'')+'보완 후 재제출 →</small></button>').join('')+'</div></details>':'<p class="field-notification-empty">본사 알림 · 확인할 반려 알림이 없습니다.</p>';
@@ -355,7 +365,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
       if(!region){
         region=document.createElement('section');region.id='field-report-feedback';region.className='field-notifications';
         region.setAttribute('aria-label','보고서 반려 · 본사 요청');region.setAttribute('aria-live','polite');
-        ($('.field-return')||$('.field-title')).insertAdjacentElement('afterend',region);
+        $('.field-title').insertAdjacentElement('afterend',region);
       }
       const decided=latest.decided_at?' · '+esc(evidenceDate(latest.decided_at)):'';
       const reason=esc(latest.decision_reason||'기록된 반려 사유가 없습니다.');
@@ -378,7 +388,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
       if(!rows||!active())return;
       const weekly=await api.fieldHome(code,scheduleId,start);
       if(!active())return;
-      punchTasks=rows.items;punchTaskSchedule=scheduleId;
+
       home=FieldAPI.fieldWork(weekly,rows.items);renderNotifications(true);
       renderFieldStats();renderList(activeFilter);
     }catch(error){if(active()&&(error.status===401||error.status===403)){++generation;++homeRequest;homeLoading=false;api.invalidate?.();clearHome();$('.field-layout').setAttribute('aria-busy','false');loadStatus('로그인 계정 또는 조회 권한이 변경되었습니다. 다시 로그인해 주세요.');}}
@@ -392,7 +402,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
     $('#task-count').textContent = items.length+'개';
     const priority=t=>t.handoffs?.length||['field_confirmation_required','rejected'].includes(t.status)?0:['completion_requested','review_pending','accepted'].includes(t.status)?1:t.status==='confirmed'?4:2;
     items.sort((a,b)=>priority(a)-priority(b));
-    $('#field-tasks').innerHTML=items.map(t=>'<button class="field-task" data-api-task="'+esc(t.id)+'"><div class="task-meta"><span class="task-id">ID '+esc(t.source_task_id||'—')+'</span><span class="review-source-chip '+AWSView.source(t)+'">'+(AWSView.source(t)==='ai'?'AI 관측':'현장 증빙')+'</span></div><h3>'+esc(t.task_name)+'</h3><div class="task-bottom"><span class="task-date">'+esc((t.planned_start||'').slice(5).replace('-','.'))+' – '+esc((t.planned_finish||'').slice(5).replace('-','.'))+'</span><span class="field-pill '+(t.status==='confirmed'?'done':priority(t)===0?'amber':priority(t)===1?'green':t.processing_route==='ai'?'ai':'muted')+'">'+esc(labels[t.status]||t.status)+'</span></div>'+(t.field_carryover?'<p class="field-carryover">이월 보완</p>':'')+'<footer><b>'+(t.status==='rejected'?'보완 후 재제출 →':t.latest_submission?'보낸 내용 보기 →':'보고하기 →')+'</b></footer></button>').join('')||'<p class="field-note">해당하는 작업이 없습니다.</p>';
+    $('#field-tasks').innerHTML=items.map(t=>'<button class="field-task" data-api-task="'+esc(t.id)+'"><div class="task-meta"><span class="task-id">ID '+esc(t.source_task_id||'—')+'</span><span class="review-source-chip '+AWSView.source(t)+'">'+(AWSView.source(t)==='ai'?'AI 관측':'현장 증빙')+'</span></div><h3>'+esc(t.task_name)+'</h3><div class="task-bottom"><span class="task-date">'+esc((t.planned_start||'').slice(5).replace('-','.'))+' – '+esc((t.planned_finish||'').slice(5).replace('-','.'))+'</span><span class="field-pill '+(t.status==='confirmed'?'done':priority(t)===0?'amber':priority(t)===1?'green':t.processing_route==='ai'?'ai':'muted')+'">'+esc(labels[t.status]||t.status)+'</span></div>'+(t.field_carryover?'<p class="field-carryover">이월 보완</p>':'')+'<footer><b>'+(AWSView.source(t)==='ai'&&t.status!=='confirmed'?'AI 관측 보기 →':t.status==='confirmed'?'완료 후 재보고 →':t.status==='rejected'?'보완 후 재제출 →':t.latest_submission?'보낸 내용 보기 →':'보고하기 →')+'</b></footer></button>').join('')||'<p class="field-note">해당하는 작업이 없습니다.</p>';
     preload.run(items,t=>api.taskDetail(site.code,schedule,t.id,home.period_start));
     document.querySelectorAll('[data-api-task]').forEach(b => {b.onclick=()=>openTask(b.dataset.apiTask);b.onpointerenter=()=>api.taskDetail(site.code,schedule,b.dataset.apiTask,home.period_start).catch(()=>{});});
     document.querySelectorAll('[data-api-task]').forEach(b=>{if(reportNeeded.has(b.dataset.apiTask)){const pill=b.querySelector('.field-pill');pill.textContent='보고서 사진 필요';pill.className='field-pill amber';}});
@@ -406,20 +416,21 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
     try {
       clearEvidence();const version=evidenceVersion,current=generation,code=site.code,scheduleId=schedule;const selection=selectedTask=id;const task = await api.taskDetail(code, scheduleId, id, home.period_start);if(current!==generation||selectedTask!==selection||version!==evidenceVersion)return;chatChanged();
       if (photoUrl) URL.revokeObjectURL(photoUrl);
-      let photo, uploaded, uploadId, submissionId = crypto.randomUUID(), photoVersion = 0, submitting = false, committed = false;
+      let photo, uploaded, uploadId, preparedSubmission=null, submissionId = crypto.randomUUID(), photoVersion = 0, submitting = false, committed = false;
       const periodStart = home.period_start;
       document.body.classList.add('field-report-open');
       const handoff = task.handoffs[0], last = task.latest_submission;
+      const aiObserving = AWSView.source(task)==='ai'&&task.status!=='confirmed';
       $('#field-detail').innerHTML = '<button type="button" id="field-back">← 이번 주 작업 목록</button><div class="field-detail-heading"><div><p class="eyebrow">WORK REPORT · ID '+esc(task.source_task_id||'—')+'</p><h2>'+esc(task.task_name)+'</h2></div><span class="field-pill">'+esc(labels[task.status])+'</span></div><p class="field-meta">계획 '+esc(task.planned_start)+' — '+esc(task.planned_finish)+'</p>'+
         (handoff?'<div class="field-handoff"><strong>AI 분석 확인 요청 · 현장 보완 필요</strong><b>'+esc(handoff.details.target_key)+'</b><p>'+esc(handoff.body)+'</p>'+(handoff.details.photo_file_id?'<button type="button" class="field-evidence-open" data-evidence-file="'+esc(handoff.details.photo_file_id)+'" aria-label="반려된 AI 원본 사진 크게 보기"><img data-evidence-thumb="'+esc(handoff.details.photo_file_id)+'" alt="반려된 AI 원본 사진"><span class="field-evidence-status">미리보기 불러오는 중…</span></button>':'')+'</div>':'')+
         (task.status==='rejected'?'<div class="field-rejection"><strong>반려 사유</strong><p>'+esc(FieldAPI.rejectionNotifications([task])[0].body)+'</p><small>보완 후 다시 제출해 주세요.</small></div>':'')+
         '<div class="field-last"><span>'+(last?'최근 보고 '+esc(last.details.progress_percent)+'%':'아직 제출한 보고가 없습니다.')+'</span><button type="button" id="api-history">사진·검토 이력 ↗</button></div>'+
         (last?'<section class="field-submitted"><h3>최근 제출 사진</h3>'+FieldAPI.renderPhotoEvidence(last,esc,evidenceDate)+'</section>':'')+
-        '<form id="api-report"><div class="field-label"><label for="api-photo">01 사진 증빙</label></div><div class="field-photo"><img id="api-preview" alt="제출할 사진" hidden><div id="photo-empty"><span>＋</span><strong>작업 상태를 촬영해 주세요</strong></div></div><div class="field-photo-actions"><label class="field-upload" for="api-photo">사진 촬영 · 선택<input id="api-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label></div><label class="api-captured">촬영 시각 · 기기 시간<input type="datetime-local" id="api-captured" required></label><div class="field-label"><label for="progress">02 작업 진행률</label><span>작업 전체 기준 · 기본 100%</span></div><div class="field-progress"><input id="progress" type="number" min="0" max="100" step="any" inputmode="decimal" value="100" required><span>%</span><strong id="progress-label">설치 완료 보고</strong></div><div class="field-quick">'+[0,25,50,75,100].map(n=>'<button type="button" data-percent="'+n+'" aria-pressed="'+(n===100)+'">'+n+'%</button>').join('')+'</div><div class="field-label"><label for="reason">03 작업 내용 · 남은 작업</label><span id="reason-hint">선택</span></div><textarea id="reason" rows="3" maxlength="4000"></textarea><p class="field-error" role="alert"></p><button class="field-send" id="api-send">100% 완료 확인 요청 보내기</button><p class="field-note">100% 보고는 본사 확인 후 완료 처리됩니다.</p></form>';
+        (aiObserving?'<section class="field-note" role="status"><strong>AI 관측 중</strong><p>AI 관측 결과는 본사에서 검토합니다. 반려되어 현장 보완이 요청되면 사진 증빙을 제출할 수 있습니다.</p></section>':'<form id="api-report"><div class="field-label"><label for="api-photo">01 사진 증빙</label></div><div class="field-photo"><img id="api-preview" alt="제출할 사진" hidden><div id="photo-empty"><span>＋</span><strong>작업 상태를 촬영해 주세요</strong></div></div><div class="field-photo-actions"><label class="field-upload" for="api-photo">사진 촬영 · 선택<input id="api-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label></div><label class="api-captured">촬영 시각 · 기기 시간<input type="datetime-local" id="api-captured" required></label><div class="field-label"><label for="progress">02 작업 진행률</label><span>작업 전체 기준 · 기본 100%</span></div><div class="field-progress"><input id="progress" type="number" min="0" max="100" step="any" inputmode="decimal" value="100" required><span>%</span><strong id="progress-label">설치 완료 보고</strong></div><div class="field-quick">'+[0,25,50,75,100].map(n=>'<button type="button" data-percent="'+n+'" aria-pressed="'+(n===100)+'">'+n+'%</button>').join('')+'</div><div class="field-label"><label for="reason">03 작업 내용 · 남은 작업</label><span id="reason-hint">선택</span></div><textarea id="reason" rows="3" maxlength="4000"></textarea><p class="field-error" role="alert"></p><button class="field-send" id="api-send">100% 완료 확인 요청 보내기</button><p class="field-note">100% 보고는 본사 확인 후 완료 처리됩니다.</p></form>');
       bindEvidence($('#field-detail'),taskPhotos,code);
       $('#field-back').onclick = () => { clearEvidence();selectedTask=null;reportDirty=()=>false;renderFieldStats();renderList(activeFilter); document.body.classList.remove('field-report-open'); };
-      const changeButton=document.createElement('button');changeButton.type='button';changeButton.className='field-change-button';changeButton.textContent='필요하면 일정·작업 조정 요청';changeButton.onclick=()=>composeChange(code,scheduleId,task);$('#api-report').append(changeButton);
-      const local = new Date(); local.setMinutes(local.getMinutes()-local.getTimezoneOffset()); $('#api-captured').value = local.toISOString().slice(0,16);
+      if(!aiObserving){const changeButton=document.createElement('button');changeButton.type='button';changeButton.className='field-change-button';changeButton.textContent='필요하면 일정·작업 조정 요청';changeButton.onclick=()=>composeChange(code,scheduleId,task);$('#api-report').append(changeButton);}
+      if(!aiObserving){const local = new Date(); local.setMinutes(local.getMinutes()-local.getTimezoneOffset()); $('#api-captured').value = local.toISOString().slice(0,16);}
       $('#api-history')?.addEventListener('click', async () => {
         const previews=ProjectPhotoLoader.create({api});let alive=true;
         const dialog=U.dialog('사진·검토 이력','<p role="status">이전 제출 사진과 검토 이력을 불러오는 중…</p>',{onClose:()=>{alive=false;previews.dispose();closeEvidence=null;}});closeEvidence=dialog.close;
@@ -432,6 +443,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
           bindEvidence(dialog.el,previews,code);
         }catch(error){if(active())dialog.el.querySelector('[role=status]').textContent=error.message;}
       });
+      if(aiObserving){reportDirty=()=>false;return;}
       const form = $('#api-report'), send = $('#api-send'), alert = form.querySelector('[role=alert]');
       const active = () => form.isConnected && current === generation && selectedTask === id && version === evidenceVersion;
       const canSubmit = site.role === 'field';
@@ -480,9 +492,18 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
         try {
           const payload = {id:submissionId, progress_percent:progress.valueAsNumber, reporting_week_start:periodStart,
             captured_at:new Date($('#api-captured').value).toISOString(), body:$('#reason').value, observation_id:handoff?.observation_id||null};
+          if(!preparedSubmission||preparedSubmission.id!==submissionId){
+            api.invalidate();
+            const currentTask=await api.taskDetail(code,scheduleId,id);
+            if(!active())return;
+            const check=FieldAPI.submissionCheck(currentTask,payload.progress_percent,window.AlohaI18n?.locale?.()||'ko');
+            if(!(await confirmSubmission(check))){alert.textContent='전송을 취소했습니다. 입력한 내용은 유지됩니다.';return;}
+            if(!active()||payload.id!==submissionId)return;
+            preparedSubmission={...payload,...(check.confirmation?{confirmation:check.confirmation}:{})};
+          }
           alert.textContent = '사진과 진행률을 보내는 중…';
           uploaded ||= await api.upload(code, photo, {id:uploadId});
-          await api.submit(code,scheduleId,id,{...payload,photo_file_ids:[uploaded.id]});
+          await api.submit(code,scheduleId,id,{...preparedSubmission,photo_file_ids:[uploaded.id]});
           committed = true;
           U.toast('사진과 진행률을 본사에 보냈습니다.');
           if (active()) {
@@ -492,11 +513,19 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
             try { await loadHome(); }
             catch(error) { if (active()) alert.textContent='전송은 완료됐습니다. 작업 목록으로 돌아가 새로고침해 주세요.'; }
           }
-        } catch(error) { if (active()) alert.textContent=error.message; }
+        } catch(error) { if(error.status===409){preparedSubmission=null;submissionId=crypto.randomUUID();}if (active()) alert.textContent=error.message; }
         finally { submitting=false; for (const control of controls) control.disabled=false; if(committed&&active())send.disabled=true; }
       };
       window.scrollTo({top:0,behavior:'smooth'});
     } catch(error) { U.toast(error.message); }
+  }
+  function confirmSubmission(check){
+    if(!check.message)return Promise.resolve(true);
+    return new Promise(resolve=>{
+      const dialog=U.dialog(check.title,'<p class="submission-confirm-message">'+esc(check.message).replaceAll('\n','<br>')+'</p><div class="request-actions"><button type="button" class="secondary" data-submit-cancel>'+esc(check.cancelLabel)+'</button><button type="button" class="primary" data-submit-confirm>'+esc(check.acceptLabel)+'</button></div>',{onClose:()=>resolve(false)});
+      dialog.el.querySelector('[data-submit-cancel]').onclick=dialog.close;
+      dialog.el.querySelector('[data-submit-confirm]').onclick=()=>{resolve(true);dialog.close();};
+    });
   }
   async function attachments(input, cache, code) {
     const files=Array.from(input.files);

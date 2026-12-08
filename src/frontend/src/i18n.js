@@ -1,6 +1,12 @@
 /* UI-only language preference. Original task names, evidence and comments stay intact. */
 ((root)=>{
   const entries={
+    "완료 후 재보고":"Resubmitted after completion",
+    "완료 후 재보고 →":"Submit again after completion →",
+    "이전 완료 확인일":"Previous completion confirmed",
+    "전송을 취소했습니다. 입력한 내용은 유지됩니다.":"Submission canceled. Your draft is preserved.",
+    "확인하고 제출":"Confirm and submit",
+    "제출 내용 확인":"Confirm submission",
     "간트 수정안 전송":"Send Gantt revision",
     "간트 수정안 확인":"Review Gantt revisions",
     "수정안 전달 이력":"Sent revisions",
@@ -112,7 +118,7 @@
     '대기 중인 검토가 없습니다.':'No reviews pending.','대기 중인 요청이 없습니다.':'No requests pending.','일정·작업 변경 요청':'Schedule / work changes','전체 확인 필요':'All pending reviews','전체 완료 이력':'Completed task history',
     '자료 대기':'Awaiting evidence','AI 관측 대기':'Awaiting AI observation','현장 확인 필요':'Site action required','반려 · 재제출 필요':'Rejected · Resubmit','진행 보고 수락':'Progress report accepted','증빙 검토 대기':'Evidence awaiting review','완료 확인 요청':'Completion requested','AI 관측 검토 대기':'AI observation awaiting review','AI 관측 수락':'AI observation accepted',
     '현장 제출':'Site submission','현장 재제출':'Site resubmission','증빙·관측 수락':'Evidence / observation accepted','반려':'Rejected','승인 일정 적용':'Approved schedule applied','변경 요청':'Change request','요청 수락':'Request accepted','요청 반려':'Request rejected',
-    'AI 관측':'AI observation','현장 증빙':'Site evidence','AI 관측 중':'AI observing','보고 전':'Not submitted','보완 필요':'Changes needed','본사 검토 중':'HQ reviewing','본사 AI 검토 중':'HQ reviewing AI observation',
+    'AI 관측 보기 →':'View AI observation →','AI 관측 결과는 본사에서 검토합니다. 반려되어 현장 보완이 요청되면 사진 증빙을 제출할 수 있습니다.':'Head office reviews AI observations. You can submit photo evidence after a rejection requests site corrections.','AI 관측':'AI observation','현장 증빙':'Site evidence','AI 관측 중':'AI observing','보고 전':'Not submitted','보완 필요':'Changes needed','본사 검토 중':'HQ reviewing','본사 AI 검토 중':'HQ reviewing AI observation',
     '작업 분류':'Task routing','전체 보기':'View all','주차 보기':'View week','전체 간트':'Full schedule','계획 작업':'Planned task','선택 작업':'Selected task','지난주':'Previous week','다음주':'Next week','이번 주 시작':'Starting this week','지난주부터':'From previous week','시작 주차 구분':'Start week','간트 작업 / 원본 ID':'Scheduled task / Source ID',
     '작업 처리 상태':'Task status','확인·보완':'Review / Changes','일정·계획':'Schedule / Plan','처리 완료':'Processed','완료 요청 · AI 관측 · 증빙 검토 · 반려':'Completion requests · AI · Evidence · Rejections','계획 작업 · 일정 확인 · 추가 기간 요청':'Planned tasks · Dates · Extensions','완료 확인 · 관측 결과 수락 · 검토 수락':'Completion confirmed · Observations accepted · Reviews accepted','검토 수락':'Review accepted','AI 관측 검토':'AI observation review',
     '확인할 상태를 선택하세요. 자료 출처는 ID 옆에 표시됩니다.':'Choose a status. Evidence sources appear next to task IDs.','전체':'All','이번 주':'This week','완료 이력':'Completed history',

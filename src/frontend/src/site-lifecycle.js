@@ -130,7 +130,11 @@
     list.className='closed-site-links';
     for(const site of closed){
       const entry=ctx.catalogue.find(s=>s.code===site.code||s.id===site.code)||{id:site.code,name:site.name};
-      const a=el('a',window.AWSStoreChat?.displayName?.(entry,window.AlohaI18n?.locale?.())||entry.name,'site');a.dataset.siteNameId=entry.id;a.href=ctx.link('00-site-overview.html',null,entry.id);list.append(a);
+      const a=el('a',null,'site'),name=el('span',window.AWSStoreChat?.displayName?.(entry,window.AlohaI18n?.locale?.())||entry.name,'site-name');name.dataset.siteNameId=entry.id;a.append(name);
+      const count=Number(site.pending_actions?.task_count)||0;
+      a.href=ctx.link(count>0?'01-hq-review.html':'00-site-overview.html',null,entry.id);
+      if(count>0){a.href+=(a.href.includes('?')?'&':'?')+'scope=pending&filter=review&range=all';const badge=el('span',String(count),'pending-badge');badge.setAttribute('aria-label','확인 필요 '+count+'개 작업');a.append(badge);}
+      list.append(a);
     }
     if(!closed.length)list.append(el('p','종료된 매장이 없습니다.'));
     return list;

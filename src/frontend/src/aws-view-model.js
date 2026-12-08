@@ -15,7 +15,7 @@
  }
  function statusLabels(t,requests=[]){
   const changes=new Set(t.id!=null&&Array.isArray(requests)?requests.filter(r=>r.task_id===t.id&&r.status==='pending').map(r=>status(t,[r])):[]);
-  return [...new Set([labels[t.status]||t.status,...['추가 기간 요청','일정 변경 요청','작업 변경 요청'].filter(label=>changes.has(label))].filter(Boolean))];
+  return [...new Set([labels[t.status]||t.status,...['추가 기간 요청','일정 변경 요청','작업 변경 요청'].filter(label=>changes.has(label)),...(resubmission(t)?['완료 후 재보고']:[])].filter(Boolean))];
  }
  function taskWeekRange(task,origin){
   const day=value=>{
@@ -32,7 +32,14 @@
   const handoff=Array.isArray(t.handoffs)&&t.handoffs.length>0;
   const ids=t.latest_submission?.details?.field_handoff_ids;
   const fieldProof=Array.isArray(ids)&&ids.length>0&&['review_pending','completion_requested','accepted','confirmed','rejected','field_confirmation_required'].includes(t.status);
-  return t.processing_route==='ai'&&!handoff&&!fieldProof?'ai':'field';
+  const resubmitted=!!t.latest_submission?.details?.submission_confirmation?.completion_event_id;
+  return t.processing_route==='ai'&&!handoff&&!fieldProof&&!resubmitted?'ai':'field';
+ }
+ function resubmission(t){
+  if(t.submission_context?.is_reopened!==true)return null;
+  const proof=t.latest_submission?.details||{},confirmation=proof.submission_confirmation||{};
+  return {completed_at:t.submission_context.completed_at,previous_progress_percent:confirmation.previous_progress_percent,
+    progress_percent:proof.progress_percent,progress_decrease:confirmation.progress_decrease===true};
  }
  function baseline(task,events,request){
   let start=task.start,finish=task.finish;
@@ -86,6 +93,6 @@
  function reportTaskRoute(task,requests=[]){
   return {range:'all',scope:'all',filter:group(task,requests),lane:reviewLane(task,requests)||'all'};
  }
- const value={groups,labels,group,status,statusLabels,taskWeekRange,source,baseline,reviewLane,timelineRows,reportDailyPhoto,reportEvidence,reportTaskRoute};
+ const value={groups,labels,group,status,statusLabels,taskWeekRange,source,baseline,reviewLane,timelineRows,reportDailyPhoto,reportEvidence,reportTaskRoute,resubmission};
  if(typeof module!=='undefined')module.exports=value;else root.AWSView=value;
 })(typeof window==='undefined'?globalThis:window);

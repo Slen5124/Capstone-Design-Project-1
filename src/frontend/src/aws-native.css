@@ -1091,6 +1091,9 @@ body[data-route-loading=true] .work::before{content:"";position:fixed;z-index:60
 
 /* A task keeps its first photo while daily measurements continue underneath. */
 .vision-comparison{margin:24px 0}
+.review-resubmission-note{margin:12px 0;padding:14px 16px;border:1px solid #dedbd4;border-radius:6px;background:#f7f5f0;min-width:0;overflow-wrap:anywhere;white-space:normal}
+.review-resubmission-note p{margin:6px 0 0;font-size:13px;line-height:1.6}
+.submission-confirm-message{white-space:normal;overflow-wrap:anywhere;line-height:1.7}
 .vision-compare-context{margin-top:18px}
 .vision-comparison-summary{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;margin:0 0 18px;font-size:13px}
 .vision-comparison-summary>strong{font-size:18px;color:#493866}

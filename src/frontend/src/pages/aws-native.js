@@ -752,7 +752,7 @@ $('#selected-name').textContent=chosen.name;$('#selected-city').textContent=chos
   }
   function renderReview(keepSelection=false){
     $('.heading h1').textContent=siteTitle();$('.heading p').textContent='';
-    if(!['schedule','review','done'].includes(filter))filter=scope==='completed'||site.lifecycle_status==='closed'?'done':'review';
+    if(!['schedule','review','done'].includes(filter))filter=scope==='completed'?'done':scope==='pending'?'review':site.lifecycle_status==='closed'?'done':'review';
     const period=reviewPeriod(),pool=reviewRange==='all'?all:all.filter(t=>period.start&&t.planned_start&&t.planned_finish&&t.planned_start<=period.end&&t.planned_finish>=period.start);
     const counts=Object.fromEntries(AWSView.groups.map(g=>[g.key,pool.filter(t=>AWSView.group(t,requests)===g.key).length]));
     const needsReview=pool.filter(t=>AWSView.reviewLane(t,requests)==='needs'),returned=pool.filter(t=>AWSView.reviewLane(t,requests)==='returned');
@@ -801,6 +801,8 @@ $('#selected-name').textContent=chosen.name;$('#selected-city').textContent=chos
       if(dg!==detailGeneration||g!==generation||id!==selected)return;
       const sub=t.latest_submission,m=detailMaterial?.tasks?.find(x=>x.task_id===id),series=m?.analyses||[],photos=sub?.files||[],request=requests.filter(r=>r.task_id===id);
       const reviewed=h.items.filter(e=>['review_accept','review_reject','completion_confirm'].includes(e.event_type)).at(-1),completed=h.items.filter(e=>e.event_type==='completion_confirm').at(-1);
+      const resubmissionInfo=AWSView.resubmission?.(t);
+      const resubmissionNote=resubmissionInfo?'<section class="review-resubmission-note" role="note"><strong>'+reportText('완료 후 재보고','Resubmitted after completion')+'</strong><p>'+reportText('이전에 본사에서 완료 확인한 작업입니다. 기존 완료 기록과 이번 제출·검토는 별도 회차로 보관합니다.','HQ previously confirmed completion. The prior completion and this new submission/review remain separate records.')+'</p><p>'+reportText('이전 완료 확인 · ','Previously completed · ')+esc(stamp(resubmissionInfo.completed_at))+'</p>'+(resubmissionInfo.progress_decrease?'<p>'+reportText('진행률 하락 확인 · 직전 보고 ','Confirmed progress decrease · Previous report ')+esc(resubmissionInfo.previous_progress_percent)+'% → '+esc(resubmissionInfo.progress_percent)+'%</p>':'')+'</section>':'';
       const facts='<dl class="task-facts"><div><dt>계획 시작</dt><dd>'+short(t.planned_start)+'</dd></div><div><dt>계획 종료</dt><dd>'+short(t.planned_finish)+'</dd></div>'+(t.status==='confirmed'&&completed?'<div><dt>완료 확인일</dt><dd>'+esc(stamp(completed.occurred_at))+'</dd></div>':'')+'<div><dt>최근 본사 검토</dt><dd>'+esc(reviewed?stamp(reviewed.occurred_at):'아직 없음')+'</dd></div></dl>';
       const extensions=request.map(r=>'<section class="panel-extension"><h3>일정·작업 변경 요청 <span class="pill amber">'+esc(actions.statusLabel(r.status))+'</span></h3><h4>'+esc(r.task_name)+'</h4><p>'+esc(r.reason)+'</p>'+(!compact?'<div class="request-inline-review" data-request-review="'+esc(r.id)+'"><p class="detail-note">'+reportText('변경 요청 확인 중…','Loading change request…')+'</p></div>':'')+'<button class="secondary" data-request="'+esc(r.id)+'">변경 내용·대화 보기 →</button></section>').join('');
       if(compact){
@@ -839,6 +841,7 @@ $('#selected-name').textContent=chosen.name;$('#selected-city').textContent=chos
         container.querySelector('#analysis-view-tab')?.addEventListener('click',()=>{analysisView='analysis';detail(id,container)});
         container.querySelector('#timeline-view-tab')?.addEventListener('click',()=>{analysisView='timeline';detail(id,container)});
       }
+      if(resubmissionNote)container.insertAdjacentHTML('afterbegin',resubmissionNote);
       container.querySelectorAll('[data-request]').forEach(b=>b.onclick=()=>actions.thread(b.dataset.request));
       container.querySelectorAll('[data-request-review]').forEach(anchor=>actions.mountRequestReview(anchor,request.find(r=>r.id===anchor.dataset.requestReview),t,h.items,()=>dg===detailGeneration&&g===generation&&id===selected));
       container.querySelectorAll('[data-daily-reject]').forEach(b=>b.onclick=()=>dailyReview(visionItems.find(x=>String(dailyId(x))===b.dataset.dailyReject)));images(container);container.dataset.loaded='true';container.setAttribute('aria-busy','false');if(!compact&&t.processing_route==='ai')detailPollTimer=setTimeout(()=>{detailPollTimer=null;if(document.visibilityState==='visible'&&g===generation&&dg===detailGeneration&&id===selected)detail(id,container,false)},30000);
