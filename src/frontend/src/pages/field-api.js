@@ -212,7 +212,7 @@ const FieldAPI = (() => {
 
   function contextControls(fixed){
 
-    return (fixed?'':'<label>매장<select id="api-site"></select></label><label>공정표<select id="api-schedule"></select></label>')+'<div class="field-week-navigator" role="group" aria-label="조회 주차" data-no-translate="true"><button type="button" id="api-week-prev" aria-label="이전 주차" disabled>‹</button><label class="field-week-picker"><span aria-hidden="true"><small data-field-week-caption>조회 주차</small><strong data-field-week-label>불러오는 중…</strong><span data-field-week-range></span></span><span class="field-week-caret" aria-hidden="true">⌄</span><select id="api-week" aria-label="조회 주차" disabled></select></label><button type="button" id="api-week-next" aria-label="다음 주차" disabled>›</button></div>';
+    return (fixed?'':'<label>매장<select id="api-site"></select></label><label>공정표<select id="api-schedule"></select></label>')+'<div class="field-week-navigator" role="group" aria-label="조회 주차" data-no-translate="true"><button type="button" id="api-week-prev" aria-label="이전 주차" disabled>‹</button><label class="field-week-picker"><span aria-hidden="true"><small data-field-week-caption>조회 주차</small><strong data-field-week-label>불러오는 중…</strong><span data-field-week-range></span></span><select id="api-week" aria-label="조회 주차" disabled></select></label><button type="button" id="api-week-next" aria-label="다음 주차" disabled>›</button></div>';
 
   }
 
