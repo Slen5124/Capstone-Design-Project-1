@@ -27,6 +27,11 @@ test('two warning reasons are combined into one confirmation without suppressing
  assert.match(check.message,/completed/i);assert.match(check.message,/100%/);assert.match(check.message,/80%/);
  assert.equal(check.confirmation.completed_task,true);assert.equal(check.confirmation.progress_decrease,true);
 });
+
+test('confirmation follows the actual BCP47 locale returned by the language setting',()=>{
+ for(const locale of ['en-US','en-GB'])assert.match(F.submissionCheck(task(),80,locale).message,/previous report of 100%/);
+ assert.match(F.submissionCheck(task(),80,'ko-KR').message,/직전 보고 100%/);
+});
 test('a display-only weekly snapshot never replaces an explicitly absent workflow predecessor',()=>{
  const t=task();t.latest_submission={id:'weekly-snapshot',details:{kind:'weekly_snapshot',progress_percent:100}};
  t.submission_context.previous_submission_id=null;t.submission_context.previous_progress_percent=null;
@@ -43,6 +48,21 @@ test('completed tasks from previous weeks remain available once in the reported 
  const done=task(),home={tasks:[],counts:{}},result=F.fieldWork(home,[done,done]);
  assert.equal(result.tasks.length,1);assert.equal(result.tasks[0].field_carryover,false);assert.equal(F.reported(result.tasks[0]),true);
  assert.equal(result.counts.needs_field_action,0);
+});
+
+test('old completed tasks stay in submitted history without inflating this week or its All filter',()=>{
+ const done=task(),result=F.fieldWork({tasks:[],counts:{total:0}},[done]);
+ assert.equal(result.counts.total,0);assert.equal(result.tasks[0].field_history_only,true);
+ const line=source.split(/\r?\n/).find(x=>x.includes('const items = home.tasks.filter'));
+ for(const [filter,count] of [['all',0],['submitted',1]]){
+  const c={home:result,filter,reportNeeded:new Set(),FieldAPI:F};vm.runInNewContext(line+';globalThis.result=items;',c);assert.equal(c.result.length,count);
+ }
+});
+
+test('a new reopened round outside the selected week still appears in current work',()=>{
+ const reopened=task();reopened.status='review_pending';reopened.submission_context.is_reopened=true;
+ const result=F.fieldWork({tasks:[],counts:{}},[reopened]);
+ assert.equal(result.counts.total,1);assert.equal(result.tasks[0].field_history_only,false);
 });
 test('HQ labels a reopened task and AI resubmission as field evidence while keeping its current review state',()=>{
  const t=task();t.status='review_pending';t.processing_route='ai';t.submission_context.is_reopened=true;

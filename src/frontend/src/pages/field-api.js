@@ -108,7 +108,7 @@ const FieldAPI = (() => {
     const context=task.submission_context,last=task.latest_submission?.details?.kind==='weekly_snapshot'?null:task.latest_submission;
     const before=context?context.previous_progress_percent:last?.details?.progress_percent;
     const completed=context?context.requires_completed_confirmation===true:task.status==='confirmed';
-    const decrease=Number.isFinite(before)&&progress<before,en=locale==='en',messages=[];
+    const decrease=Number.isFinite(before)&&progress<before,en=locale.startsWith('en'),messages=[];
     if(completed)messages.push(en?'HQ previously confirmed this task as completed. Submit new evidence for another review?':'본사에서 완료 확인한 작업입니다. 새 증빙으로 다시 보고하시겠습니까?');
     if(decrease)messages.push(en?`Progress decreases from the previous report of ${before}% to ${progress}%. Submit this value?`:`진행률이 직전 보고 ${before}%에서 ${progress}%로 낮아집니다. 이 수치로 보고하시겠습니까?`);
     return {title:en?'Confirm submission':'제출 내용 확인',message:messages.join('\n'),acceptLabel:en?'Confirm and submit':'확인하고 제출',cancelLabel:en?'Go back':'돌아가기',
@@ -119,9 +119,9 @@ const FieldAPI = (() => {
     const tasks=new Map();
     for(const task of home.tasks.filter(task=>!task.field_carryover))tasks.set(task.id,{...task,field_carryover:false});
     for(const task of allTasks.filter(task=>task.status==='rejected'||task.handoffs?.length))if(!tasks.has(task.id))tasks.set(task.id,{...task,field_carryover:true});
-    for(const task of allTasks.filter(task=>task.status==='confirmed'||task.submission_context?.is_reopened))if(!tasks.has(task.id))tasks.set(task.id,{...task,field_carryover:false});
+    for(const task of allTasks.filter(task=>task.status==='confirmed'||task.submission_context?.is_reopened))if(!tasks.has(task.id))tasks.set(task.id,{...task,field_carryover:false,field_history_only:task.status==='confirmed'});
     const rows=[...tasks.values()];
-    return {...home,tasks:rows,counts:{...home.counts,total:rows.length,needs_field_action:rows.filter(t=>(t.handoffs?.length||['planned','rejected','field_confirmation_required'].includes(t.status))).length,review_pending:rows.filter(t=>['review_pending','completion_requested','observation_review_pending'].includes(t.status)).length}};
+    return {...home,tasks:rows,counts:{...home.counts,total:rows.filter(t=>!t.field_history_only).length,needs_field_action:rows.filter(t=>(t.handoffs?.length||['planned','rejected','field_confirmation_required'].includes(t.status))).length,review_pending:rows.filter(t=>['review_pending','completion_requested','observation_review_pending'].includes(t.status)).length}};
   }
   function rejectionNotifications(tasks){
     return tasks.filter(task=>task.status==='rejected').map(task=>{
@@ -398,7 +398,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
     window.AlohaPunchIntegration?.renderPanels();
     activeFilter=filter;
     const reportNeeded = new Set((home.report_readiness?.tasks||[]).filter(t=>t.needs_manager_photo).map(t=>t.task_id));
-    const items = home.tasks.filter(t => filter === 'all' || (filter === 'action' ? reportNeeded.has(t.id)||(t.handoffs?.length||['planned','rejected','field_confirmation_required'].includes(t.status)) : FieldAPI.reported(t)));
+    const items = home.tasks.filter(t => (filter === 'all' && !t.field_history_only) || (filter === 'all' ? false : filter === 'action' ? reportNeeded.has(t.id)||(t.handoffs?.length||['planned','rejected','field_confirmation_required'].includes(t.status)) : FieldAPI.reported(t)));
     $('#task-count').textContent = items.length+'개';
     const priority=t=>t.handoffs?.length||['field_confirmation_required','rejected'].includes(t.status)?0:['completion_requested','review_pending','accepted'].includes(t.status)?1:t.status==='confirmed'?4:2;
     items.sort((a,b)=>priority(a)-priority(b));
