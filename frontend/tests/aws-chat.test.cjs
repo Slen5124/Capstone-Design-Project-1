@@ -27,15 +27,17 @@ async function sourcePhotoLifecycle(){
  const record={type:'manager_submission',site_code:'site',schedule_id:'schedule',task_id:'task',record_id:'submission'};
  const api={taskSource:async(site,schedule,task,type,id)=>({site_code:site,schedule_id:schedule,task_id:task,record_id:id,
   submission:{attempt:1,photo_ids:['photo-1','photo-2']}}),file:async()=>{fileCalls++;return {pdf:true}}};
- const sandbox={M:{esc:value=>String(value??'')},stamp:value=>value,sourceDialog:null,document:{createElement:tag=>new Element(tag)},
+ let english=false;
+ const sandbox={M:{esc:value=>String(value??'')},stamp:value=>value,sourceDialog:null,
+  en:()=>english,local:(ko,en)=>english?en:ko,document:{createElement:tag=>new Element(tag)},
   ProjectPhotoLoader:{create:options=>{assert.equal(options.api,api);return loader}},
-  URL:{createObjectURL:()=> 'blob:pdf',revokeObjectURL:url=>revoked.push(url)},DemoUI:{dialog:(_title,_body,options)=>{
+  URL:{createObjectURL:()=> 'blob:pdf',revokeObjectURL:url=>revoked.push(url)},DemoUI:{dialog:(title,_body,options)=>{
    const content=new Element('div'),select=new Element('select'),el=new Element('div');el.append(content,select);
    el.querySelector=selector=>selector==='.chat-source-content'?content:selector==='.chat-source-picker select'?select:null;
-   const dialog={el,content,select,close:()=>{el.disconnect();options.onClose()}};dialogs.push(dialog);return dialog;
+   const dialog={el,content,select,title,close:()=>{el.disconnect();options.onClose()}};dialogs.push(dialog);return dialog;
   }}};
  const source=fs.readFileSync(path.join(__dirname,'../src/aws-chat.js'),'utf8');
- vm.createContext(sandbox);vm.runInContext(source.slice(source.indexOf('  function sourceLabel('),source.indexOf('  function render(')),sandbox);
+ vm.createContext(sandbox);vm.runInContext(source.slice(source.indexOf('  const sourceLabels='),source.indexOf('  function render(')),sandbox);
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  sandbox.openSources([record,{...record,record_id:'second-submission'}],{api});await settle();
  const dialog=dialogs[0];
@@ -63,6 +65,12 @@ async function sourcePhotoLifecycle(){
  sandbox.openSources([{type:'report_pdf',site_code:'site',record_id:'pdf',week_start:'2025-02-17',revision:1}],{api});await settle();
  assert.equal(fileCalls,1,'PDF sources retain their original file path');
  assert.equal(dialogs[1].content.children[0].href,'blob:pdf');dialogs[1].close();assert.deepEqual(revoked,['blob:pdf']);
+ english=true;
+ sandbox.openSources([{type:'schedule_pdf',site_code:'site',schedule_id:'schedule',record_id:'original'}],{api});await settle();
+ assert.equal(dialogs[2].title,'View sources');
+ assert.equal(dialogs[2].content.children[0].textContent,'Open original schedule PDF');
+ assert.equal(dialogs[2].content.children[0].href,'blob:pdf');
+ dialogs[2].close();
 }
 (async()=>{
  let a=(await M.answer(ctx,'벽 진행률')).html;assert(a.includes('97.17%'));assert(a.includes('W02: 관측값 없음'));assert(!a.includes('W02: 0%'));assert(!a.includes('Flooring'));assert(a.includes('task=uuid-wall'));

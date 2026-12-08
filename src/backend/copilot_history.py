@@ -168,7 +168,7 @@ def finish(s, actor, document, *, result=None, retryable=False):
 
 def public(document):
     keys = ('request_id', 'conversation_id', 'question', 'answer', 'asked_at', 'answered_at', 'status',
-            'site_code', 'week_start', 'sources', 'source_records', 'comparisons', 'suggestions', 'suggestion_source', 'error')
+            'site_code', 'week_start', 'sources', 'source_records', 'comparisons', 'suggestions', 'suggestion_source', 'answer_language', 'error')
     return {key: document[key] for key in keys if key in document} | {'history_saved': True, 'read_only': True}
 
 

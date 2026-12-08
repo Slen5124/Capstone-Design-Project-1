@@ -18,6 +18,7 @@ class CopilotQuestion(Input):
     message: str = Field(min_length=1, max_length=2000)
     request_id: UUID = Field(default_factory=uuid4)
     week_start: date | None = None
+    answer_language: Literal['ko', 'en'] | None = None
     history: list[CopilotTurn] = Field(default_factory=list, max_length=10)
     page: Literal['home', 'schedule', 'review', 'report', 'field'] | None = None
 

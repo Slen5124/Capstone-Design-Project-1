@@ -79,6 +79,13 @@ def english_question(question):
     return not re.search(r'[가-힣]', question) and bool(re.search(r'[a-zA-Z]', question))
 
 
+def presentation_language(payload: CopilotQuestion, inferred=None):
+    if payload.answer_language is not None:
+        return payload.answer_language
+    return 'en' if inferred == 'en' or english_question(payload.message) else 'ko'
+
+
+
 GUIDE = Path(__file__).with_name('docs') / 'SITE_COPILOT_GUIDE.md'
 LOGGER = logging.getLogger(__name__)
 TASK_ALIASES = {}
@@ -854,7 +861,7 @@ def render_plan(s, ctx, payload, plan, selected, origin, catalog, previous_tasks
     general_replies = []
     question_plan = plan
     resuming = plan is not None and plan.continues_clarification
-    en = english_question(payload.message) or (plan is not None and plan.language == 'en')
+    en = presentation_language(payload, plan.language if plan else None) == 'en'
 
     def local(ko, english):
         return english if en else ko
@@ -1272,7 +1279,7 @@ def create_router(s):
             recalled, recall_context = [], ''
             social = facts.social_answer(payload.message) if schedule_id is None else None
             if social:
-                en = english_question(payload.message)
+                en = presentation_language(payload) == 'en'
                 if en:
                     category = 'greeting' if facts.GREETING.fullmatch(payload.message.strip(' !?.')) else (
                         'thanks' if facts.THANKS.fullmatch(payload.message.strip(' !?.')) else 'capabilities')
@@ -1292,11 +1299,12 @@ def create_router(s):
                 )
             if not social:
                 result = generate(ctx, history, recall_context, prior_records, recent_ids)
+            language = presentation_language(payload, (result.get('query_plan') or {}).get('language'))
+            result['answer_language'] = language
             if recalled:
-                result['sources'].append('이전 대화 검색 결과')
+                result['sources'].append('Past conversation search results' if language == 'en' else '이전 대화 검색 결과')
                 result['recalled_turn_ids'] = [item['request_id'] for item in recalled]
             if os.getenv('ALO_COPILOT_GROUNDED_FOLLOWUPS') == '1':
-                language = 'en' if english_question(payload.message) or (result.get('query_plan') or {}).get('language') == 'en' else 'ko'
                 availability = recommendation_state(s, ctx, result, selected=week)
                 result.update(related_questions(payload.message, result,
                     lambda messages: call_qwen(qwen_config(), messages, []),
@@ -1412,7 +1420,7 @@ def create_router(s):
         ctx,value=source_inventory(site_code,actor)
         if value['schedule_registered']:
             fail(409,'공정표가 새로 연결되었습니다. 매장을 다시 선택하면 작업별 일정으로 질문할 수 있습니다.')
-        language = 'en' if english_question(payload.message) else 'ko'
+        language = presentation_language(payload)
         prompt=f'''You are ALOHA Copilot answering in {"English" if language == 'en' else "Korean"} for {ctx['site']['name']} only.
 Verified AWS archive inventory: {json.dumps(value,ensure_ascii=False)}
 This is an archive inventory, not a construction schedule or validated task observation.

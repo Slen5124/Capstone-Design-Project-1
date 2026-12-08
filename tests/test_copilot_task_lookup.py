@@ -286,6 +286,31 @@ def test_short_candidate_selection_executes_the_saved_progress_lookup(app):
     assert '1주차' in response.json()['answer'] and '100%' in response.json()['answer']
 
 
+def test_answer_language_applies_after_task_and_week_resolution(app):
+    app.submit(progress=100)
+    question = '1주차 4번 작업 진행률은?'
+    query = QueryPlan(operation='progress', task='4', weeks=[1],
+                      semantic_target='recorded_progress', bindings_resolved=True)
+    endpoint = app.base+'/copilot/ask'
+    params = {'message':question, 'week_start':str(app.start)}
+    plan = QuestionPlan(language='ko', queries=[query])
+    with patch('copilot_request.resolve_request', return_value=(plan, {})) as resolved:
+        ko = app.request('POST', endpoint, params)
+        en = app.request('POST', endpoint, {**params,'answer_language':'en'})
+    assert ko.status_code == en.status_code == 200, (ko.text, en.text)
+    assert [call.args[0] for call in resolved.call_args_list] == [question,question]
+    original, translated = ko.json(), en.json()
+    assert original['answer_language'] == 'ko' and translated['answer_language'] == 'en'
+    assert '1주차' in original['answer'] and 'Week 1' in translated['answer']
+    assert '100%' in original['answer'] and '100%' in translated['answer']
+    assert original['source_records'] == translated['source_records']
+    assert translated['sources'] == ['AI observations and field evidence']
+    assert all(not any('가' <= letter <= '힣' for letter in text) for text in translated['suggestions'])
+    saved = app.request('GET', app.base+'/copilot/history?week_start='+str(app.start)).json()
+    assert saved['turns'][-1]['answer_language'] == 'en'
+    assert saved['turns'][-1]['answer'] == translated['answer']
+
+
 def test_candidate_selection_does_not_ignore_extra_actions_or_accept_unlisted_tasks():
     catalog = [('18','Wall finish',None,()), ('28','Ceiling finish',None,())]
     query = QueryPlan(operation='clarify', needs='task', semantic_target='recorded_progress',

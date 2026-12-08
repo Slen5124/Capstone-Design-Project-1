@@ -5,6 +5,14 @@ const make=(code,start='2025-02-17')=>({ready:true,connected:true,role:'hq',page
 (async()=>{
  let c=make('brea'),r=await M.answer(c,'작업 수');assert(r.html.includes('&lt;img'));assert(!r.html.includes('<img'));assert.equal(calls[0][0],'brea');assert.equal(calls[0][1],'schedule-brea');assert.equal(calls[0][2].page,'schedule');
  await M.answer(c,'그 작업은?');assert.equal(calls.at(-1)[2].history,undefined);assert.match(calls.at(-1)[2].request_id,/^[a-f0-9-]{36}$/);
+ assert.equal(calls.at(-1)[2].answer_language,undefined);
+ globalThis.AlohaI18n={locale:()=> 'en-US'};
+ r=await M.answer(c,'6주차 진행률은?');
+ assert.equal(calls.at(-1)[2].message,'6주차 진행률은?');
+ assert.equal(calls.at(-1)[2].answer_language,'en');
+ assert.equal(calls.at(-1)[2].week_start,c.start);
+ assert.match(r.html,/Sources: /);
+ delete globalThis.AlohaI18n;
  await M.answer(make('seoul'),'작업 수');assert.equal(calls.at(-1)[0],'seoul');
  await M.answer(make('brea','2025-02-24'),'작업 수');assert.equal(calls.at(-1)[2].week_start,'2025-02-24');
  const before=calls.length;await assert.rejects(M.answer({...c,connected:false,name:'런던'},'작업 수'),/런던/);assert.equal(calls.length,before);
@@ -33,9 +41,12 @@ const make=(code,start='2025-02-17')=>({ready:true,connected:true,role:'hq',page
  const pdf={type:'report_pdf',site_code:c.site.code,schedule_id:c.schedule,record_id:crypto.randomUUID(),week_start:'2025-02-17',revision:32};
  const pdfTurn={...reviewed,source_records:[pdf]};
  assert.match(M.format(pdfTurn,c),/보고서 열기/);
+ assert.match(M.format(pdfTurn,c,'en'),/Open report/);
+ assert.match(M.format(pdfTurn,c,'en'),/반려 사유/);
  assert.doesNotMatch(M.format(pdfTurn,c),/원본 보기/);
  assert.equal(M.sourceRecords({...pdfTurn,source_records:[{...pdf,site_code:'other'}]},c).length,0);
  assert.equal(M.sourceRecords({...pdfTurn,source_records:[{...pdf,record_id:'https://evil.invalid/file'}]},c).length,0);
+ assert.match(M.format({...pdfTurn,source_records:[{...pdf,type:'schedule_pdf'}]},c,'en'),/View sources/);
  for(const page of ['index','00-site-overview','01-hq-review','02-field-submission','03-weekly-report']){
    const html=fs.readFileSync(path.join(__dirname,'../dist/aws-'+page+'.html'),'utf8');
    assert(html.includes('id="chat-widget"'));assert(html.includes('id="chat-launcher"'));assert(html.includes('qwen-chat-model.js?v='));assert(!html.includes('site-copilot.js'));
