@@ -130,3 +130,13 @@ body.field-manager{margin:0;background:#f3f3f0;color:#181818;font-family:Arial,"
 .field-manager .punch-todos>.secondary{grid-column:2;grid-row:1 / span 2;min-height:44px;max-width:155px;margin:0;padding:8px 10px;border:1px solid #ddd8d1;border-radius:6px;background:#fff;font:inherit;font-size:12px;line-height:18px}
 .field-manager .punch-todos>[data-punch-open]{grid-column:1/-1}
 @media(min-width:600px){.field-manager .field-return{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+
+
+/* A single committed week drives the summary, touch picker and task labels. */
+.field-manager .field-week-navigator{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;min-width:0;border:1px solid #dce1d7;border-radius:12px;background:#fff;box-shadow:0 1px 3px #1b2a1510;overflow:hidden}
+.field-manager.field-api-mode .field-week-navigator>button{display:grid;place-items:center;min-height:68px;width:44px;padding:0;border:0;background:transparent;color:#334430;font:inherit;font-size:28px;line-height:1;cursor:pointer}
+.field-manager.field-api-mode .field-week-navigator>button:hover:not(:disabled){background:#f0f4ec}.field-manager.field-api-mode .field-week-navigator>button:disabled{color:#b8c0b2;cursor:default}
+.field-manager .field-week-picker{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:10px 3px;text-align:center;cursor:pointer}
+.field-manager .field-week-picker>span:first-child{display:grid;gap:3px;min-width:0}.field-manager .field-week-picker small{font-size:9px;letter-spacing:.7px;color:#7b8574}.field-manager .field-week-picker strong{font-size:16px;font-weight:650;line-height:1.3;color:#202c1b}.field-manager .field-week-picker [data-field-week-range]{font-size:11px;line-height:1.4;color:#66705f;white-space:nowrap}
+.field-manager.field-api-mode .field-week-picker select{position:absolute;inset:0;width:100%;max-width:none;height:100%;min-height:44px;margin:0;padding:0;opacity:0;cursor:pointer;font-size:16px}.field-manager .field-week-picker:focus-within{outline:2px solid #6d8963;outline-offset:-3px;border-radius:6px}.field-manager .field-week-caret{color:#7c8975;font-size:17px}.field-manager .field-today-week{font-size:9px;color:#76816f}
+.field-manager .field-week-navigator[aria-busy=true]{opacity:.65}.field-manager .field-week{flex-shrink:0}.field-manager .field-week small{line-height:1.6}
