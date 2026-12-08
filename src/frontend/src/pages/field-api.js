@@ -658,7 +658,7 @@ if (typeof module !== 'undefined') module.exports = FieldAPI;
       homeLoading=true;$('.field-layout').setAttribute('aria-busy','true');
 
       syncWeekDisplay();
-      loadStatus('제'+requestedWeek+'주 작업을 불러오는 중…'+(retained?' 현재 화면은 조회가 끝날 때까지 유지됩니다.':''));
+      $('#field-load-status')?.remove();
 
       await checkHomeSession();if(!active())return;
 
