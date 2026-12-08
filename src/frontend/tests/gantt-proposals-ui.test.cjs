@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../dist/aws-actions.js'),'utf8');
+assert.match(source,/id="gantt-proposals"/,'Gantt transmission belongs beside the existing new-change button');
+assert.match(source,/actor==='field'\?'간트 수정안 전송':'간트 수정안 확인'/);
+const start=source.indexOf(' function validateGanttFiles('),end=source.indexOf(' async function scheduleProposals(');
+const c={};vm.createContext(c);vm.runInContext(source.slice(start,end),c);
+assert.throws(()=>c.validateGanttFiles([]),/선택/);assert.throws(()=>c.validateGanttFiles([{name:'bad.docx',size:10}]),/PDF/);
+assert.throws(()=>c.validateGanttFiles([{name:'large.pdf',size:11*1024*1024}]),/10/);
+c.validateGanttFiles([{name:'수정안.PDF',size:20},{name:'gantt.xlsx',size:10}]);
+const ProjectAPI=require('../src/project-api.js'),calls=[],api=new ProjectAPI({baseUrl:'https://example.test',token:'test',fetcher:async(url,options)=>{calls.push({url,options});return {ok:true,json:async()=>({items:[],recipients:[]})}}});
+(async()=>{await api.scheduleProposals('las-vegas','schedule');await api.sendScheduleProposal('las-vegas','schedule',{id:'request'});assert.match(calls[0].url,/\/sites\/las-vegas\/schedules\/schedule\/schedule-proposals$/);assert.equal(calls[1].options.method,'POST');console.log('PASS: change-toolbar Gantt entry, document validation and scoped proposal client routes')})().catch(e=>{console.error(e);process.exitCode=1});
