@@ -53,9 +53,9 @@ test('completed tasks from previous weeks remain available once in the reported 
 test('old completed tasks stay in submitted history without inflating this week or its All filter',()=>{
  const done=task(),result=F.fieldWork({tasks:[],counts:{total:0}},[done]);
  assert.equal(result.counts.total,0);assert.equal(result.tasks[0].field_history_only,true);
- const line=source.split(/\r?\n/).find(x=>x.includes('const items = home.tasks.filter'));
+ assert.match(source,/const items = FieldAPI\.taskList\(home.tasks,filter,reportNeeded\)/);
  for(const [filter,count] of [['all',0],['submitted',1]]){
-  const c={home:result,filter,reportNeeded:new Set(),FieldAPI:F};vm.runInNewContext(line+';globalThis.result=items;',c);assert.equal(c.result.length,count);
+  assert.equal(F.taskList(result.tasks,filter,new Set()).length,count);
  }
 });
 
