@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 import copilot_history
 import copilot_search
+from copilot_intent import standalone_reporting_period
 from copilot_request import resolve_request
 from aloha_fixture import Fixture, create_app
 from project_copilot_models import CopilotQuestion
@@ -54,16 +55,17 @@ class DialogueContinuationTests(unittest.TestCase):
             'relation':relation,'site':site,'reference_quote':reference,'request':request}}
 
     def test_week_fragment_preserves_the_previous_report_question_and_replaces_only_the_period(self):
-        question='그럼 8주차는?'
         history=[{'role':'user','content':'7주차 보고서에서 사진 빠진 작업이 있어?'},
                  {'role':'assistant','content':'Here is the saved PDF count.','dialogue_state':{'frames':[
-                     {'operation':'report_task_photos','semantic_target':'photos_missing_from_saved_pdf','weeks':['2030-09-23']}]}}]
-        initial=intent(question,goal='clarify',domain='scope',basis='unspecified')
-        spec=intent(question,domain='reports',basis='project_records')['requests'][0]
-        spec.update(goal_source='context',goal_quote='',task_source='none',time_source='explicit',time_text='8주차',weeks=[8])
-        query,calls=self.route(question,[initial,self.reply(spec)],history,{'name':'Example Plaza'})
-        self.assertEqual(('report_task_photos',[8],None),(query.operation,query.weeks,query.task))
-        self.assertEqual(2,len(calls))
+                     {'operation':'report_task_photos','semantic_target':'photos_missing_from_saved_pdf',
+                      'report_mode':'draft','report_mode_verified':True,'weeks':['2030-09-23']}]}}]
+        for question, period in [('그럼 8주차는?',8), ('And the eighth reporting week?',8),
+                                 ('2030-10-02는요?', '2030-10-02')]:
+            with self.subTest(question=question):
+                query,calls=self.route(question,[],history,{'name':'Example Plaza'})
+                self.assertEqual(('report_task_photos',[period],None,'draft',True),
+                    (query.operation,query.weeks,query.task,query.report_mode,query.report_mode_verified))
+                self.assertEqual([],calls)
 
     def test_older_task_cannot_override_the_scope_of_the_immediately_previous_question(self):
         history=[{'role':'user','content':'How far along is Test Sprinkler Trim?'},
@@ -71,24 +73,45 @@ class DialogueContinuationTests(unittest.TestCase):
                      {'operation':'progress','semantic_target':'recorded_progress','task_ids':['26'],'weeks':['2030-09-09']}]}},
                  {'role':'user','content':self.question},
                  {'role':'assistant','content':'Overall work status.','dialogue_state':{'frames':[
-                     {'operation':'schedule','semantic_target':'weekly_work_summary','scope':'starting',
+                     {'operation':'schedule','semantic_target':'weekly_work_summary','list_mode':'summary','scope':'starting',
                       'task_ids':['26','27'],'weeks':['2030-09-16']}]}}]
-        for question,period in [('그럼 7주차는?','7주차'), ('And in the seventh week?','seventh week')]:
+        for question in ['그럼 7주차는?', 'And in the seventh week?', '제7주는요?']:
             with self.subTest(question=question):
-                first=intent(question,domain='task',basis='project_records',relation='followup',target='single_task')
-                first['requests'][0].update(goal_source='context',goal_quote='',task_text='Test Sprinkler Trim',
-                    time_source='explicit',time_text=period,weeks=[7],context_index=1)
-                query,calls=self.route(question,[first],history,{'name':'Example Plaza'})
+                query,calls=self.route(question,[],history,{'name':'Example Plaza'})
                 self.assertEqual(('schedule','summary','starting',None,[7]),
                     (query.operation,query.list_mode,query.scope,query.task,query.weeks))
-                self.assertEqual(1,len(calls))
-                first['requests'][0].update(goal_source='current',goal_quote=period)
-                confirmed = {**first['requests'][0], 'goal_source':'context', 'goal_quote':'',
-                             'domain':'schedule', 'task_source':'none', 'target_scope':'weekly_tasks'}
-                query,calls=self.route(question,[first,self.reply(confirmed)],history,{'name':'Example Plaza'})
-                self.assertEqual(('schedule','summary','starting',None,[7]),
-                    (query.operation,query.list_mode,query.scope,query.task,query.weeks))
-                self.assertEqual(2,len(calls))
+                self.assertEqual([],calls)
+
+    def test_week_fragment_without_an_immediate_lookup_does_not_guess_a_task(self):
+        history = [{'role':'user','content':'Show the week’s status.'},
+                   {'role':'assistant','content':'Here is the schedule.', 'query_plan':{'queries':[{'operation':'schedule'}]}},
+                   {'role':'user','content':'What was my previous question?'},
+                   {'role':'assistant','content':'Show the week’s status.', 'query_plan':{'queries':[{'operation':'history'}]}}]
+        query,calls=self.route('How about week eight?',[],history,{'name':'Example Plaza'})
+        self.assertEqual(('clarify','week_goal',[8],[],[]),
+                         (query.operation,query.needs,query.weeks,query.candidate_task_ids,calls))
+
+    def test_period_grammar_leaves_new_goals_entities_and_multi_week_questions_for_interpretation(self):
+        for question in ['Week 8 progress?', '7주차 문 설치는?', '8주차 보고서 만들어 줘',
+                         'weeks 7 and 8?', 'And week 7 at another site?', '2025-02-30?']:
+            with self.subTest(question=question):
+                self.assertIsNone(standalone_reporting_period(question))
+
+    def test_a_period_in_a_complete_request_cannot_preserve_the_previous_goal(self):
+        history=[{'role':'user','content':self.question},
+                 {'role':'assistant','content':'Overall work status.','dialogue_state':{'frames':[
+                     {'operation':'schedule','semantic_target':'weekly_work_summary','list_mode':'summary',
+                      'weeks':['2030-09-16']}]}}]
+        question='일곱째 주에 천장 마감이 얼마나 진행됐어?'
+        first=intent(question,domain='schedule',basis='project_records',relation='followup',target='weekly_tasks')
+        first['requests'][0].update(goal_source='context',goal_quote='',task_source='none',
+                                    time_source='explicit',time_text='일곱째 주',weeks=[7])
+        checked={'language':'ko','purpose':'read','record_domain':'task'}
+        query,calls=self.route(question,[first,checked,{'r0':{'answer':'recorded_progress'}}],
+                               history,{'name':'Example Plaza'})
+        self.assertEqual(('clarify','task','recorded_progress',[7]),
+                         (query.operation,query.needs,query.semantic_target,query.weeks))
+        self.assertEqual(question,calls[1][-1]['content'])
 
     def test_short_answer_supplies_the_missing_goal_and_keeps_verified_task(self):
         question='검토 상태요.'

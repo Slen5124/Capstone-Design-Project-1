@@ -44,6 +44,24 @@ class RequestContractTests(unittest.TestCase):
                 if scope == 'weekly_tasks':
                     self.assertNotIn('recorded_progress', json.dumps(calls[1][1]))
 
+    def test_inclusion_does_not_turn_the_full_week_into_the_carryover_subset(self):
+        for question, quote, expected_scope in (
+            ('8주차 전체 작업을 세어 줘. 이전 주부터 계속되는 작업도 포함해 줘.', '계속되는 작업도 포함해 줘', 'all'),
+            ('Count all jobs in week eight, including those that were already underway.', 'including those that were already underway', 'all'),
+            ('Of all jobs in week eight, count only those already underway.', 'count only those already underway', 'continuing'),
+            ('8주차에 앞선 주부터 계속되는 작업만 몇 개인지 알려줘.', '계속되는 작업만', 'continuing'),
+        ):
+            with self.subTest(question=question):
+                proposed = 'carried_from_before_period'
+                result, _, _ = self.plan(question, [self.spec(
+                    goal_source='current', goal_quote=question, domain='schedule', target_scope='weekly_tasks',
+                    task_source='none', time_source='explicit', weeks=[8],
+                    filters=[{'field':'population','value':proposed,'quote':quote}],
+                )], {'r0':{'answer':'scheduled_task_count','population':proposed}}, history=[], relation='new')
+                query = result.queries[0]
+                self.assertEqual(('schedule', 'count', expected_scope, None, [8]),
+                                 (query.operation, query.list_mode, query.scope, query.task, query.weeks))
+
     def test_site_name_only_resumes_a_project_question(self):
         prior_question = 'Give me an overview of work states this week'
         understanding = {'handling': 'assist', 'language': 'en', 'relation': 'new', 'site': 'selected',
@@ -128,8 +146,10 @@ class RequestContractTests(unittest.TestCase):
                          [(q.operation, q.weeks) for q in p.queries])
 
     def test_a_new_followup_week_can_keep_the_verified_task(self):
-        p, _, _ = self.plan('And for the second week?', [self.spec(time_source='context')],
-                            {'r0': {'answer': 'recorded_progress'}})
+        def unexpected_model_call(*_):
+            self.fail('A period-only follow-up must reuse the verified task without a model call.')
+        p, _ = resolve_request('And for the second week?', self.history(), self.catalog,
+                               date(2025, 2, 17), date(2025, 1, 6), {}, unexpected_model_call)
         self.assertEqual(('10', [2]), (p.queries[0].task, p.queries[0].weeks))
 
     def test_an_ordinal_weekend_is_not_a_numbered_reporting_period(self):
@@ -375,9 +395,10 @@ class RequestIntegrationTests(unittest.TestCase):
                              'time_source':'context','task_source':'none'}
                 metadata={'language':language,'purpose':'contextual_reply','continuation':{
                     'turn_offset':0,'relation':'followup','site':'selected','request':continued}}
+                whole_week = {'purpose':'other', 'subject_quote':'', 'surfaces':[]}
                 plan_steps = iter([single, {'r0': {'answer': 'vision_progress'}},
-                                   full_week, {'r0': {'answer': 'weekly_work_summary'}},
-                                   fragment, metadata])
+                                   full_week, {'r0': {'answer': 'weekly_work_summary'}}, whole_week,
+                                   fragment, metadata, whole_week])
                 def ask_model(*_):
                     return {'content': json.dumps(next(plan_steps))}
                 payload = {'week_start': str(f.start)}
@@ -391,4 +412,4 @@ class RequestIntegrationTests(unittest.TestCase):
                 self.assertIn('작업은 '+total if language == 'ko' else total+' scheduled', summary.json()['answer'])
                 self.assertGreaterEqual(summary.json()['answer'].count('• '), 2)
                 self.assertEqual(summary.json()['answer'], resumed.json()['answer'])
-                self.assertEqual(6, model.call_count)
+                self.assertEqual(8, model.call_count)

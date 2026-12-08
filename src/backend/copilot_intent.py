@@ -271,32 +271,65 @@ WEEK_SCOPED_OPERATIONS = frozenset({
     'schedule', 'weekly_rejections', 'report_status', 'report_open', 'report_readiness', 'report_task_photos',
     'progress', 'task_status', 'rejection_reason',
 })
+SINGLE_TASK_WEEK_OPERATIONS = frozenset({'progress', 'task_status', 'rejection_reason', 'open_record'})
 
 
-def week_followup_plan(question, history, previous_tasks):
-    """Reuse the preceding operation when the new message supplies only a week."""
-    text = normalize('NFKC', question).strip().rstrip('?.!。！？ ').casefold()
-    match = re.fullmatch(r'(?:그럼\s*)?(\d{1,3})\s*주(?:차)?\s*(?:는|은|요)?', text)
-    if match is None:
-        match = re.fullmatch(r'(?:(?:and|what about|how about)\s+)?week\s+(\d{1,3})', text)
-    if match is None:
+def standalone_reporting_period(question):
+    """Parse a complete period reference, allowing only grammatical framing."""
+    text = ' '.join(normalize('NFKC', question).casefold().split()).rstrip('?.!。！？ ')
+    text = re.sub(r'^(?:then|and|what about|how about|for|in|on|the)\s+|^(?:그럼|그러면)\s*', '', text)
+    text = re.sub(r'^(?:(?:in|for|on|the)\s+)+', '', text)
+    text = re.sub(r'(?:는요|은요|에는|에서|는|은|도|요)$', '', text).strip()
+    if re.fullmatch(r'\d{4}-\d{2}-\d{2}', text):
+        dates = explicit_calendar_dates(text)
+        return dates[0].isoformat() if dates else None
+    words = re.sub(r'[-‐‑–]', ' ', text)
+    if re.fullmatch(r'(?:제\s*)?\d{1,3}\s*주(?:차)?', words):
+        words = words if words.endswith('주차') else words + '차'
+    elif not (_WEEK_EXPRESSION.fullmatch(words) or _KOREAN_WEEK_EXPRESSION.fullmatch(words)):
         return None
+    weeks = explicit_week_numbers(words)
+    return weeks[0] if len(weeks) == 1 and 1 <= weeks[0] <= 520 else None
+
+
+def week_followup_plan(question, history, previous_tasks=()):
+    """Replace the period of the last verified lookup without reinterpreting its purpose."""
+    period = standalone_reporting_period(question)
+    if period is None:
+        return None
+    language = 'ko' if re.search(r'[가-힣]', question) else 'en'
+    latest = history[-1] if history and history[-1].get('role') == 'assistant' else {}
     try:
-        previous = QuestionPlan.model_validate(history[-1].get('query_plan')) if history else None
+        stored = latest.get('query_plan')
+        if not stored:
+            frames = (latest.get('dialogue_state') or {}).get('frames', [])
+            queries = []
+            for frame in frames:
+                query = {k: v for k, v in frame.items() if k in QueryPlan.model_fields}
+                ids = frame.get('task_ids', [])
+                if query.get('operation') in SINGLE_TASK_WEEK_OPERATIONS and query.get('task') is None and len(ids) == 1:
+                    query['task'] = ids[0]
+                queries.append(query)
+            stored = {'queries': queries}
+        previous = QuestionPlan.model_validate(stored)
     except ValidationError:
         previous = None
     if previous and len(previous.queries) == 1:
         query = previous.queries[0]
-        if query.operation in WEEK_SCOPED_OPERATIONS and len(query.weeks) <= 1:
-            if query.task == 'previous':
-                if len(previous_tasks) != 1:
-                    return QuestionPlan(language=previous.language, queries=[QueryPlan(operation='clarify', needs='task')])
-                query.task = previous_tasks[0]
-            return QuestionPlan(language=previous.language, queries=[query.model_copy(update={
-                'weeks': [int(match.group(1))], 'request': '', 'period_mention': '',
-                'report_scope': 'weeks',
+        if (query.operation in WEEK_SCOPED_OPERATIONS | {'open_record', 'change_requests'}
+                and query.semantic_target != 'task_identity' and len(query.weeks) <= 1):
+            task = query.task
+            if task == 'previous':
+                task = previous_tasks[0] if len(previous_tasks) == 1 else None
+            if query.operation in SINGLE_TASK_WEEK_OPERATIONS and task is None:
+                return QuestionPlan(language=language, queries=[QueryPlan(
+                    operation='clarify', needs='task', weeks=[period], bindings_resolved=True)])
+            return QuestionPlan(language=language, queries=[query.model_copy(update={
+                'weeks': [period], 'task': task, 'request': '', 'period_mention': '',
+                'report_scope': 'weeks', 'bindings_resolved': True, 'suggestions': [],
             })])
-    return QuestionPlan(queries=[QueryPlan(operation='clarify', needs='week_goal')])
+    return QuestionPlan(language=language, queries=[QueryPlan(
+        operation='clarify', needs='week_goal', weeks=[period], bindings_resolved=True)])
 
 
 def match_task_labels(question, catalog):
