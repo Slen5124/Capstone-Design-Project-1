@@ -9,6 +9,7 @@
     "제출 내용 확인":"Confirm submission",
     "간트 수정안 전송":"Send Gantt revision",
     "간트 수정안 확인":"Review Gantt revisions",
+    "간트 수정안 검토":"Review Gantt revisions",
     "수정안 전달 이력":"Sent revisions",
     "받은 간트 수정안":"Received Gantt revisions",
     "받는 본사":"Receiving HQ",

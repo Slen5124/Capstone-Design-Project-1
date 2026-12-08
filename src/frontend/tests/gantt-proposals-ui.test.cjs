@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../dist/aws-actions.js'),'utf8');
 assert.match(source,/id="gantt-proposals"/,'Gantt transmission belongs beside the existing new-change button');
-assert.match(source,/actor==='field'\?'간트 수정안 전송':'간트 수정안 확인'/);
+assert.match(source,/actor==='field'\?'간트 수정안 전송':'간트 수정안 검토'/);
 const start=source.indexOf(' function validateGanttFiles('),end=source.indexOf(' async function scheduleProposals(');
 const c={};vm.createContext(c);vm.runInContext(source.slice(start,end),c);
 assert.throws(()=>c.validateGanttFiles([]),/선택/);assert.throws(()=>c.validateGanttFiles([{name:'bad.docx',size:10}]),/PDF/);

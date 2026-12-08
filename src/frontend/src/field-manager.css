@@ -140,3 +140,15 @@ body.field-manager{margin:0;background:#f3f3f0;color:#181818;font-family:Arial,"
 .field-manager .field-week-picker>span:first-child{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:baseline;column-gap:6px;row-gap:1px;min-width:0}.field-manager .field-week-picker small{font-size:9px;letter-spacing:.7px;color:#7b8574}.field-manager .field-week-picker strong{font-size:16px;font-weight:650;line-height:1.3;color:#202c1b}.field-manager .field-week-picker [data-field-week-range]{grid-column:1/-1;font-size:11px;line-height:1.4;color:#66705f;white-space:nowrap}
 .field-manager.field-api-mode .field-week-picker select{position:absolute;inset:0;width:100%;max-width:none;height:100%;min-height:44px;margin:0;padding:0;opacity:0;cursor:pointer;font-size:16px}.field-manager .field-week-picker:focus-within{outline:2px solid #6d8963;outline-offset:-3px;border-radius:6px}.field-manager .field-today-week{font-size:9px;color:#76816f}
 .field-manager .field-week-navigator[aria-busy=true]{opacity:.65}.field-manager .field-week{flex-shrink:0}.field-manager .field-week small{line-height:1.6}
+
+.field-manager :is(.request-log,.request-thread) :is(.primary,.secondary){min-height:44px;padding:10px 14px;border:1px solid #dce1d7;border-radius:6px;background:#fff;color:#273322;font:inherit;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.field-manager :is(.request-log,.request-thread) .primary{background:#263925;border-color:#263925;color:#fff}
+.field-manager .request-log-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-bottom:20px}
+.field-manager .request-log-toolbar .demo-actions>button{flex:1;min-width:0}
+.field-manager .request-log-list{list-style:none;margin:0;padding:0}
+.field-manager .request-card{display:block;width:100%;min-width:0;text-align:left;padding:14px;border:1px solid #e0e4dc;border-radius:7px;background:#fff;color:inherit;overflow-wrap:anywhere;white-space:normal}
+.field-manager .request-card :is(strong,small,.request-preview){display:block;margin:6px 0}
+.field-manager .request-log-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.field-manager .request-log-actions button{flex:1 1 140px;min-width:0}
+
+.field-manager .field-brand .field-wordmark{display:block;font-size:24px;font-weight:700;line-height:31px;letter-spacing:1.5px}

@@ -147,10 +147,13 @@
     previewGanttRevision(code,schedule,body) { return this.request(this.schedule(code,schedule)+'/gantt-revisions/preview',{method:'POST',body}); }
     createGanttRevision(code,schedule,body) { return this.request(this.schedule(code,schedule)+'/gantt-revisions',{method:'POST',body}); }
     applyGanttRevision(code,schedule,id,body) { return this.request(this.schedule(code,schedule)+'/gantt-revisions/'+encodeURIComponent(id)+'/apply',{method:'POST',body}); }
+    confirmGanttRevision(code,schedule,id,body) { return this.request(this.schedule(code,schedule)+'/gantt-revisions/'+encodeURIComponent(id)+'/confirmation',{method:'POST',body}); }
     createChange(code, schedule, id, body) { return this.request(this.task(code, schedule, id) + '/change-requests', {method: 'POST', body}); }
     requestDetail(code, schedule, id) { return this.request(this.schedule(code, schedule) + '/change-requests/' + encodeURIComponent(id)); }
     message(code, schedule, id, body) { return this.request(this.schedule(code, schedule) + '/change-requests/' + encodeURIComponent(id) + '/messages', {method: 'POST', body}); }
     decide(code, schedule, id, body) { return this.request(this.schedule(code, schedule) + '/change-requests/' + encodeURIComponent(id) + '/decision', {method: 'POST', body}); }
+    applyChange(code,schedule,id,body) { return this.request(this.schedule(code,schedule)+'/change-requests/'+encodeURIComponent(id)+'/apply',{method:'POST',body}); }
+    reviseChange(code,schedule,id,body) { return this.request(this.schedule(code,schedule)+'/change-requests/'+encodeURIComponent(id)+'/revisions',{method:'POST',body}); }
     reportInput(code, schedule, week, scheduleBasis = '') { return this.request(this.schedule(code, schedule) + '/report-input?week_start=' + encodeURIComponent(week) + (scheduleBasis ? '&schedule_basis=' + encodeURIComponent(scheduleBasis) : '')); }
     createReport(code, schedule, body) { return this.request(this.schedule(code, schedule) + '/reports', {method: 'POST', body}); }
     reports(code, schedule) { return this.request(this.schedule(code, schedule) + '/reports'); }
