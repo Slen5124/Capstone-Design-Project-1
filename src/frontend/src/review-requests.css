@@ -68,3 +68,13 @@
 .thread-request { padding:10px 14px; }
 .thread-request p { margin:4px 0 8px; }
 .thread-divider { margin:14px 0 10px; padding-top:12px; }
+.request-attachments { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:10px; }
+.request-attachments:empty { display:none; }
+.thread-photo { display:block; min-width:0; width:100%; padding:0; border:1px solid #e1e3dc; border-radius:7px; background:#f4f4f0; overflow:hidden; cursor:pointer; text-align:left; }
+.thread-photo .photo-original-frame { display:block; position:relative; aspect-ratio:16/10; background:#ededE8; }
+.thread-photo img { display:block; width:100%; height:100%; object-fit:contain; }
+.thread-photo .request-photo-status { display:block; position:absolute; bottom:0; left:0; right:0; padding:7px 9px; background:#fffffff0; color:#526057; font-size:11px; }
+.thread-photo .request-photo-name { display:block; padding:8px 10px; font-size:11px; overflow-wrap:anywhere; }
+.thread-photo:focus-visible { outline:2px solid #435d45; outline-offset:2px; }
+.request-attachments .thread-file { width:100%; min-width:0; margin:0; padding:10px; text-align:left; font:inherit; font-size:12px; border:1px solid #e1e3dc; border-radius:7px; background:white; }
+#request-extension { margin-top:10px; }

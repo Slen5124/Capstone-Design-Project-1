@@ -28,9 +28,9 @@ function harness(role,actor=role){
  return {actions,dialogs,calls,errors};
 }
 
-test('field change window has only document send, without hidden HQ preflight requests',async()=>{
+test('field change window has document send and extension entry without hidden HQ preflight requests',async()=>{
  const h=harness('field');await h.actions.requestList();
- assert.deepEqual([...h.dialogs[0].buttons.keys()],['gantt-proposals']);assert.deepEqual(h.calls,[]);assert.deepEqual(h.errors,[]);
+ assert.deepEqual([...h.dialogs[0].buttons.keys()],['gantt-proposals','change-extension']);assert.deepEqual(h.calls,[]);assert.deepEqual(h.errors,[]);
 });
 
 test('HQ has three top actions and whole-plan apply is inside revision review',async()=>{
