@@ -1,4 +1,4 @@
-.work[data-route-pending]>:not(.bread):not(.heading):not(.tabs):not(.live-state):not(#route-placeholder){display:none!important}
+.work[data-route-pending]>:not(.bread):not(.heading):not(.tabs):not(.live-state):not(#route-placeholder):not(#site-chat){display:none!important}
 .work[data-route-pending]{min-height:60vh}
 .aws-native:is([data-loading],[data-fetching]) .work>.page-loading{display:none!important}
 .aws-native[data-fetching] .work>:not(.page-loading),.aws-native[data-loading] .work>:is(.heading,.tabs,.bread,.live-state,#route-placeholder){visibility:visible}
