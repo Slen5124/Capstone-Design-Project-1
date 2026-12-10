@@ -49,7 +49,7 @@ if (lstatOrNull(destination)) {
 }
 const files = new Map(walk(source).map(name => [name, fs.readFileSync(path.join(source, name))]));
 const sep = Buffer.from('\n;\n');
-for (const [target, modules] of [['pages/aws-native.js', ['punch-list.js','punch-integration.js','screen-router.js','daily-photo.js']], ['pages/field-api.js', ['punch-list.js','punch-integration.js']], ['aws-connection.js', ['photo-loader.js']]]) {
+for (const [target, modules] of [['pages/aws-native.js', ['punch-list.js','punch-integration.js','screen-router.js','daily-photo.js']], ['pages/field-api.js', ['punch-list.js','punch-integration.js','daily-photo.js','field-ai.js','field-notifications.js','field-submission.js']], ['site-chat.js', ['site-chat-language.js']], ['aws-connection.js', ['photo-loader.js']]]) {
   const body = files.get(target);
   if (!body || modules.some(name => !files.has(name))) throw Error(`Missing bundle source: ${target}`);
   if (body.subarray(0, files.get(modules[0]).length).equals(files.get(modules[0]))) throw Error(`Bundle body already contains module: ${target}`);

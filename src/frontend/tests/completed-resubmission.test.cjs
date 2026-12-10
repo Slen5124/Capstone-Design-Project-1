@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'../dist'),V=require(path.join(root,'aws-view-model.js'));
-const source=fs.readFileSync(path.join(root,'pages/field-api.js'),'utf8'),moduleContext={module:{exports:{}}};
+const source=fs.readFileSync(path.join(root,'pages/field-api.js'),'utf8'),moduleContext={module:{exports:{}},require:require('node:module').createRequire(path.join(root,'pages/field-api.js'))};
 const fieldStart=source.indexOf('const FieldAPI =');
 vm.runInNewContext(source.slice(fieldStart,source.indexOf('\n(() => {',fieldStart)),moduleContext);
 const F=moduleContext.module.exports;
@@ -80,8 +80,8 @@ function formHarness({value=80,initial=task(),accept=true,failOnce=false}={}){
   submissionId:'new-proof',uploadId:'upload-1',uploaded:null,progress:{valueAsNumber:value},periodStart:'2025-09-29',code:'site',scheduleId:'schedule',id:'task-1',handoff:null,
   $:selector=>({value:selector==='#api-captured'?'2025-10-03T12:00':'progress explanation'}),
   api:{invalidate(){calls.push(['invalidate'])},taskDetail:async()=>{calls.push(['fresh']);return initial},upload:async()=>{calls.push(['upload']);return{id:'file-1'}},submit:async(...args)=>{calls.push(['submit',args[3]]);if(failOnce&&attempt++===0)throw Error('network')}},
-  FieldAPI:F,window:{AlohaI18n:{locale:()=> 'en'}},confirmSubmission:async check=>{if(check.message)calls.push(['confirm',check]);return !check.message||accept},
-  U:{toast(){}},loadHome:async()=>{},send:{disabled:false},Date,crypto:{randomUUID:()=> 'next-proof'}};
+  FieldAPI:F,submissionCheck:F.submissionCheck,esc:v=>String(v),window:{AlohaI18n:{locale:()=> 'en'}},confirmSubmission:async check=>{if(check.message)calls.push(['confirm',check]);return !check.message||accept},
+  U:{toast(){}},refresh:async()=>{},send:{disabled:false},Date,crypto:{randomUUID:()=> 'next-proof'}};
  vm.createContext(c);vm.runInContext(source.slice(first,last),c);
  return {c,calls,control,setLive:value=>live=value,send:()=>c.form.onsubmit({preventDefault(){}})};
 }
@@ -115,12 +115,11 @@ test('leaving or editing the form during confirmation cannot submit the old payl
  for(const edit of [false,true]){const h=formHarness();h.c.confirmSubmission=async()=>{if(edit)h.c.submissionId='edited-proof';else h.setLive(false);return true};await h.send();assert.equal(h.calls.some(x=>x[0]==='upload'||x[0]==='submit'),false);}
 });
 test('confirmation dialog reuses existing modal close/cancel semantics and escapes displayed text',async()=>{
- const start=source.indexOf('  function confirmSubmission('),end=source.indexOf('  async function attachments(',start);
+ const submission=require(path.join(root,'field-submission.js'));
  for(const decision of ['cancel','close','confirm']){
   const buttons={};let options,html;
   const c={U:{dialog(title,body,settings){html=body;options=settings;return{el:{querySelector:key=>buttons[key]||=( {})},close(){settings.onClose()}}}},esc:v=>String(v).replaceAll('<','&lt;')};
-  vm.createContext(c);vm.runInContext(source.slice(start,end),c);
-  const pending=c.confirmSubmission({title:'confirm',message:'<unsafe>100% → 80%',acceptLabel:'submit',cancelLabel:'back'});
+  const pending=submission.confirmSubmission({title:'confirm',message:'<unsafe>100% → 80%',acceptLabel:'submit',cancelLabel:'back'},c.U,c.esc);
   assert.ok(!html.includes('<unsafe>'));
   if(decision==='close')options.onClose();else buttons[decision==='confirm'?'[data-submit-confirm]':'[data-submit-cancel]'].onclick();
   assert.equal(await pending,decision==='confirm');

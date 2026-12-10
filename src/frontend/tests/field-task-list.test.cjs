@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const source=fs.readFileSync(path.resolve(__dirname,'../dist/pages/field-api.js'),'utf8'),start=source.indexOf('const FieldAPI ='),scope={module:{exports:{}}};
+const source=fs.readFileSync(path.resolve(__dirname,'../dist/pages/field-api.js'),'utf8'),start=source.indexOf('const FieldAPI ='),scope={module:{exports:{}},require:require('node:module').createRequire(path.resolve(__dirname,'../dist/pages/field-api.js'))};
 vm.runInNewContext(source.slice(start,source.indexOf('\n(() => {',start)),scope);const F=scope.module.exports;
 
 // Behavior table captured before refactoring; statuses come from the API contract.

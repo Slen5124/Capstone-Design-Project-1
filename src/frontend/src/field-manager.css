@@ -131,6 +131,26 @@ body.field-manager{margin:0;background:#f3f3f0;color:#181818;font-family:Arial,"
 .field-manager .punch-todos>[data-punch-open]{grid-column:1/-1}
 @media(min-width:600px){.field-manager .field-return{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
 
+/* Work controls belong below the workspace tabs, with a clear content gap. */
+.field-manager .site-chat-field-menu{margin-bottom:16px}
+
+/* Notifications occupy only a bell beside the store name. History is on demand. */
+.field-manager .field-title-line{display:flex;align-items:center;gap:10px;min-width:0}
+.field-manager .field-title-line h1{min-width:0;overflow-wrap:anywhere}
+.field-manager .field-notification-bell{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;min-height:40px;padding:7px;border:1px solid #dce0d8;border-radius:50%;background:#fff;color:#667062;cursor:pointer}
+.field-manager .field-notification-bell span{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border:2px solid #fafaf8;border-radius:12px;background:#e9ece5;color:#5c6657;font-size:10px;line-height:14px;text-align:center}
+.field-manager .field-notification-bell.has-notices span{background:#eab75e;color:#332408}
+.field-manager .field-notification-bell:focus-visible{outline:2px solid #427557;outline-offset:3px}
+.field-manager .field-alert-tabs{display:flex;gap:6px;margin:0 0 12px}
+.field-manager .field-alert-tabs button{flex:1;min-width:0;min-height:42px;padding:9px 5px;border:1px solid #e0e3dc;border-radius:7px;background:#fff;color:#677160;font:inherit;font-size:12px}
+.field-manager .field-alert-tabs button[aria-selected=true]{background:#eff3eb;border-color:#879c7d;color:#24331d;font-weight:600}
+.field-manager .field-alert-hint{margin:0 0 14px;color:#7a8174;font-size:11px;line-height:1.65}
+.field-manager .field-alert-records{display:grid;gap:10px;max-height:56dvh;overflow:auto;overscroll-behavior:contain}
+.field-manager .field-alert-record{display:grid;gap:9px;width:100%;min-width:0;padding:13px;border:1px solid #dfe3d9;border-radius:8px;background:#fff;text-align:left;font:inherit;color:#273021;cursor:pointer}
+.field-manager .field-alert-record-head{display:flex;gap:10px;justify-content:space-between;align-items:start;font-size:13px}
+.field-manager .field-alert-record-head small{flex:none;color:#718269;font-size:11px}
+.field-manager .field-alert-record>span:not(.field-alert-record-head),.field-manager .field-alert-body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.7}
+.field-manager .field-alert-record time{font-size:11px;color:#858b7f}
 
 /* A single committed week drives the summary, touch picker and task labels. */
 .field-manager .field-week-navigator{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;min-width:0;border:1px solid #dce1d7;border-radius:12px;background:#fff;box-shadow:0 1px 3px #1b2a1510;overflow:hidden}
@@ -152,3 +172,5 @@ body.field-manager{margin:0;background:#f3f3f0;color:#181818;font-family:Arial,"
 .field-manager .request-log-actions button{flex:1 1 140px;min-width:0}
 
 .field-manager .field-brand .field-wordmark{display:block;font-size:24px;font-weight:700;line-height:31px;letter-spacing:1.5px}
+
+.field-ai-evidence{padding:20px 0;border-bottom:1px solid #e7e7e2}.field-ai-evidence h3{margin:0;font-size:16px}.field-ai-day{margin:8px 0 14px;color:#777;font-size:12px}.field-manager .field-ai-photo{display:block;width:100%;padding:0;background:#f4f4f0;border:1px solid #ddd;border-radius:8px;overflow:hidden}.field-ai-photo img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}.field-ai-photo .field-evidence-status{display:block;padding:9px;font-size:11px}.field-ai-values{margin:16px 0 0}.field-ai-values>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;font-size:12px}.field-ai-values dt{color:#777;min-width:0}.field-ai-values dd{margin:0;text-align:right;overflow-wrap:anywhere}.field-ai-values>div:first-child dd{font-size:24px;font-weight:600}.field-ai-target{overflow-wrap:anywhere}.field-ai-retry{padding:10px 14px;background:white;border:1px solid #ccc;border-radius:6px}
