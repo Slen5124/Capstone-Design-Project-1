@@ -8,11 +8,18 @@ import sqlite3
 import sys
 
 import pytest
+from protected_file_fixtures import protected_files
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'src/vision'))
 sys.path.insert(0, str(ROOT/'src/backend'))
 import oxblue_collector as collector
+
+
+@pytest.fixture(autouse=True)
+def provisioned_collector_files(tmp_path,protected_files):
+    protected_files(tmp_path/'collector.json')
+    protected_files(tmp_path/'collector'/'health.json')
 
 CAMERA = '0123456789abcdef0123456789abcdef'
 CREDENTIAL = {'schema_version': 1, 'session_token': 'fixture-session', 'app_id': 'fixture-app'}
@@ -390,6 +397,7 @@ def test_ambiguous_enabled_profiles_fail_before_disk_or_network(tmp_path, duplic
     root = tmp_path/'collector'
     config = tmp_path/'collector.json'
     config.write_text(json.dumps({'schema_version':1,'profiles':profiles}))
+    config.chmod(0o600)
     with pytest.raises(collector.CollectorError, match='OXBLUE_SOURCE_CONFIG_INVALID'):
         collector.load_profiles(config)
     fetch = API()
@@ -406,6 +414,7 @@ def test_catalogue_allows_nine_approved_profiles_and_disabled_alternatives(tmp_p
     profiles.append({**profiles[0], 'enabled':False})
     config = tmp_path/'collector.json'
     config.write_text(json.dumps({'schema_version':1,'profiles':profiles}))
+    config.chmod(0o600)
     assert collector.load_profiles(config) == profiles
 
 

@@ -8,6 +8,7 @@ for folder in ['src','src/vision','src/reporting','src/portal','src/backend']:
 
 
 import pytest
+from protected_file_fixtures import protected_files
 @pytest.fixture(autouse=True)
 def enable_optional_route_for_integration_contract(request, monkeypatch):
     # These integration contracts call the opt-in route; other fixtures intentionally omit its schema.

@@ -1,0 +1,16 @@
+.work[data-route-pending]>:not(.bread):not(.heading):not(.tabs):not(.live-state):not(#route-placeholder):not(#site-chat){display:none!important}
+.work[data-route-pending]{min-height:60vh}
+.aws-native:is([data-loading],[data-fetching]) .work>.page-loading{display:none!important}
+.aws-native[data-fetching] .work>:not(.page-loading),.aws-native[data-loading] .work>:is(.heading,.tabs,.bread,.live-state,#route-placeholder){visibility:visible}
+body[data-route-loading=true] .side{cursor:progress}
+body[data-route-loading=true] .work::before{content:"";position:fixed;z-index:60;top:0;left:0;right:0;height:2px;background:#647b42;pointer-events:none}
+.screen-route-skeleton{display:grid;grid-template-columns:minmax(160px,25%) minmax(0,1fr);gap:20px;margin-top:22px;padding:20px;border:1px solid #e1e1dd;background:#fff;border-radius:8px;min-height:450px}
+.screen-route-list{display:grid;align-content:start;gap:14px}.screen-route-row{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid #efefed}
+.screen-route-row i,.screen-route-row span,.screen-route-line,.screen-route-media{display:block;border-radius:5px;background:#edeeea;animation:route-placeholder-pulse 1.6s ease-in-out infinite alternate}
+.screen-route-row i{width:42px;height:42px;flex:none}.screen-route-row span{height:14px;width:65%;margin-top:10px}
+.screen-route-line{height:17px;width:80%;margin:8px 0 22px}.screen-route-line.short{width:45%}.screen-route-media{height:250px;margin-bottom:25px}
+.screen-route-gantt .screen-route-media{background:repeating-linear-gradient(to right,#f0f1ee 0,#f0f1ee calc(14.28% - 1px),#fff calc(14.28% - 1px),#fff 14.28%)}
+.screen-route-home{grid-template-columns:minmax(0,2fr) minmax(160px,1fr)}.screen-route-home .screen-route-list{order:2}
+@keyframes route-placeholder-pulse{from{opacity:.6}to{opacity:1}}
+@media(max-width:680px){.screen-route-skeleton,.screen-route-home{grid-template-columns:1fr;padding:14px;gap:14px}.screen-route-list{grid-template-columns:1fr 1fr}.screen-route-media{height:190px}.screen-route-home .screen-route-list{order:0}}
+@media(prefers-reduced-motion:reduce){.screen-route-skeleton *{animation:none!important}}

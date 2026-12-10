@@ -6,17 +6,19 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from protected_file_fixtures import protected_files
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'src/camera'),str(ROOT/'src/backend')]
 
 @pytest.fixture
-def camera(tmp_path):
+def camera(tmp_path,protected_files):
  from camera_intake import create_app
  source=io.BytesIO();Image.new('RGB',(320,180),'green').save(source,format='JPEG',comment=b'untrusted metadata');photo=source.getvalue()
  processed=io.BytesIO();Image.new('RGB',(320,180),'green').save(processed,format='JPEG');clean=processed.getvalue()
  cfg=tmp_path/'devices.json';device={'id':'china-store-camera','enabled':True,'token_sha256':hashlib.sha256(b'camera-only-test-key').hexdigest(),'site_code':'china-store','view_key':'camera-main','timezone':'Asia/Shanghai'}
  cfg.write_text(json.dumps({'schema_version':1,'devices':[device]}))
+ cfg.chmod(0o600);protected_files(cfg)
  calls=[]
  def inspect(path,expected_format=None,normalize=False):
   calls.append(path.read_bytes());return {'format':'JPEG','width':320,'height':180,'elapsed_ms':12.5,'sha256':hashlib.sha256(photo).hexdigest(),'jpeg_bytes':clean}
@@ -49,11 +51,12 @@ def test_scope_time_checksum_and_revoke_before_decoding(camera):
  dev['enabled']=False;cfg.write_text(json.dumps({'schema_version':1,'devices':[dev]}))
  assert send(c,p).status_code==401 and not calls
 
-def test_missing_registry_and_inspector_failure_do_not_accept(tmp_path,camera):
+def test_missing_registry_and_inspector_failure_do_not_accept(tmp_path,camera,protected_files):
  from camera_intake import create_app
  from photo_guard import GuardUnavailable,PhotoRejected
  c,p,clean,calls,cfg,dev,now,root=camera
  empty=tmp_path/'empty.json';empty.write_text('{"schema_version":1,"devices":[]}')
+ empty.chmod(0o600);protected_files(empty)
  app=create_app(config_path=empty,storage_root=tmp_path/'empty',clock=lambda:now)
  assert send(TestClient(app),p).status_code==401
  for error,expected in [(GuardUnavailable('down'),503),(PhotoRejected('malformed'),422)]:

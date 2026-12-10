@@ -1,0 +1,355 @@
+/* Shared readability pass for the existing HQ and mobile field screens. */
+.map-grid{align-items:stretch}
+.map-card{align-self:stretch;min-height:0}
+.map-card .map-stage{flex:1 1 auto;min-height:530px;height:auto}
+.map-card .world-map{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+.map-selection{min-height:0}
+.map-legend{flex:0 0 auto;min-height:0}
+.map-card .home-stats{margin:0;padding:16px;gap:12px;background:#f7f7f3;border-top:1px solid #e5e5df}
+.map-card .home-stat{height:auto;min-height:100px;padding:15px;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.map-card .home-stat>span{font-size:14px;line-height:1.5;margin:0}
+.map-card .home-stat strong{font-size:30px}
+.map-card .home-stat small{font-size:14px}
+.heading h1{font-size:36px;line-height:1.3}
+.heading p{font-size:14px;line-height:1.7}
+.map-selection .selected-title h2{font-size:32px;line-height:1.3}
+.sidebar-home{min-height:52px;height:auto;font-size:17px;font-weight:600;border:1px solid #565650;margin-bottom:22px}
+.sidebar-home.active{background:#363934;border-color:#959c89}
+.sidebar-home svg{width:23px;height:23px}
+.home-time-controls #time-settings{font-size:15px;font-weight:650;min-height:48px;padding:12px 18px;color:#fff;background:#252a25;border:1px solid #252a25;border-radius:7px;white-space:nowrap}
+.selected-clock{border:1px solid #aebaa8;background:#f0f4ed;padding:17px}
+.site-clock-row span,.site-clock-zone{font-size:14px}
+#site-local-clock{font-size:25px}
+.site-clock-korea time{font-size:17px}
+.site-reference-details{min-width:0}
+#site-korea-clock{display:block;white-space:nowrap;margin:5px 0 0;line-height:1.5;font-variant-numeric:tabular-nums}
+.time-settings-form{font-size:15px}
+.time-settings-form select,.time-settings-form input{min-height:46px}
+
+.work .head-actions .primary,.work .head-actions .secondary,.map-selection .primary,.report-toolbar button,.dialog-actions button,.demo-actions button{min-height:52px;height:auto;min-width:96px;padding:12px 18px;font-size:16px;line-height:1.5}
+.map-selection .primary{display:flex;align-items:center;justify-content:center;gap:12px}
+.work .tabs a,.work .tabs .tab{min-height:48px;height:auto;font-size:15px}
+.work .tabs{min-height:48px;height:auto}
+.gantt-screen .zoom button,.gantt-screen .weeks .week{min-height:44px;height:auto;font-size:14px}
+.review-screen .review-all-filter,.review-screen .review-scope button{min-height:48px;height:auto;font-size:14px}
+.thread-compose-bottom button,.thread-back{min-height:48px;height:auto;font-size:15px;padding:10px 14px;line-height:1.5}
+
+.gantt-screen .track,.gantt-screen .band-track{grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+.gantt-screen .previous-band{border-right:0;box-shadow:inset -1px 0 #c5c5c1}
+.gantt-screen .next-band{background:#eef2f6;border-left:0;box-shadow:inset 1px 0 #c2ceda;color:#475d70;padding:7px 0}
+.gantt-screen .chart-header .day{flex-direction:row;gap:4px;min-height:54px;font-size:14px;font-weight:600;white-space:nowrap}
+.gantt-screen .chart-header .day small{font-size:14px;font-weight:400;font-family:inherit}
+.gantt-screen .day.lead{border-right-width:1px}
+.gantt-screen .day.tail{background:#eef2f6;border-left:0;box-shadow:inset 1px 0 #c2ceda}
+.gantt-screen .day.day-today{font-size:14px}
+.gantt-screen .chart{overflow:auto}
+.gantt-screen .chart-row,.gantt-screen .week-band{grid-template-columns:260px minmax(0,1fr);min-width:950px}
+.gantt-screen .chart-row:not(.chart-header){min-height:72px}
+.gantt-screen .task-label{font-size:16px;line-height:1.5;white-space:normal;padding:10px 14px}
+.gantt-screen .task-label>span{font-size:14px;width:30px}
+.gantt-screen .task-label .row-meta{font-size:14px;line-height:1.6;padding-left:30px;margin-top:4px}
+.gantt-screen .legend{font-size:14px;line-height:1.6;color:#555;gap:12px 20px;padding:16px}
+.gantt-screen .legend i{width:22px;height:9px}
+.gantt-screen .gantt-title{height:auto;min-height:88px;gap:16px;flex-wrap:wrap}
+.gantt-screen .gantt-title h2{font-size:21px}
+.gantt-screen .gantt-title .period{font-size:14px;color:#666}
+.gantt-screen .timeline-title{flex-wrap:wrap;gap:12px}
+.gantt-screen .timeline-title strong{font-size:18px}
+.gantt-screen .timeline-title .muted{font-size:14px;line-height:1.6}
+.gantt-screen .demo-today{font-size:14px;padding:8px 12px}
+.gantt-screen .band-label,.gantt-screen .previous-band,.gantt-screen .current-band,.gantt-screen .next-band{font-size:14px;line-height:1.5}
+.gantt-screen .weeks .week{font-size:14px;padding:8px 2px}
+.gantt-screen .weeks .week small{font-size:14px;margin-top:5px}
+.gantt-screen .zoom button{font-size:14px;min-height:48px;padding:10px 14px}
+.gantt-screen .panel{max-height:760px}
+.gantt-screen .panel .task-panel-heading h3{font-size:23px!important}
+.task-panel-kicker{font-size:14px}
+.gantt-screen .panel .task-panel-heading .tag{font-size:14px}
+.task-facts dt{font-size:14px;color:#666}
+.task-facts dd{font-size:18px;font-weight:600}
+.task-timeline time{font-size:14px;color:#666}
+.task-timeline b{font-size:15px}
+.task-timeline p{font-size:14px;color:#666}
+.task-panel-history h4{font-size:17px!important}
+
+.review-route-heading h2{font-size:21px}
+.review-route-heading p{font-size:14px;line-height:1.6}
+.review-route-heading .review-all-filter{font-size:14px;min-height:36px;padding:6px 13px}
+.review-route-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.review-route-card{min-height:86px;padding:16px;gap:14px}
+.review-route-card strong{font-size:17px}
+.review-route-card small{display:block;font-size:14px;line-height:1.6;color:#666;margin-top:5px}
+.review-route-card b{font-size:18px}
+button[data-request-history],.review-route-heading button[data-request-history],.field-manager .field-change-button{height:auto;min-height:52px;padding:13px 20px;font-size:16px;font-weight:650;line-height:1.5;background:#242a24;color:#fff;border:1px solid #242a24;border-radius:7px}
+.review-screen .review{grid-template-columns:300px minmax(0,1fr);height:calc(100vh - 370px);min-height:650px}
+.review-screen .detail{padding:26px}
+.review-screen .detail-head{gap:14px;flex-wrap:wrap}
+.review-screen .detail-head h2{font-size:28px;line-height:1.4}
+.review-screen .detail-sub{font-size:16px;margin-top:12px}
+.review-screen .review-evidence-source{font-size:14px;line-height:1.6;flex-wrap:wrap}
+.tag,.pill,.task-status-heading .tag{font-size:14px;padding:6px 10px;line-height:1.5;height:auto;white-space:normal}
+.review-source-chip{font-size:14px;line-height:1.5;padding:4px 8px}
+.task-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.review-screen .task-name,.field-manager .field-task h3{font-size:18px;line-height:1.5;margin:10px 0 6px}
+.review-screen .task-kind,.field-manager .field-task .task-kind{font-size:14px;line-height:1.6;color:#666;margin:0}
+.review-screen .task-date,.field-manager .field-task .task-date{font-size:14px;line-height:1.6;color:#666;white-space:nowrap}
+.review-screen .task-id,.field-manager .field-task .task-id{font-size:14px;line-height:1.5;color:#666}
+.review-screen .task-bottom,.field-manager .field-task .task-bottom{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px}
+.review-screen .task .tag,.field-manager .field-task .field-pill{font-size:15px;padding:6px 9px;line-height:1.5}
+.review-screen .task-status-group+.task-status-group{border-top:3px solid #e7e7e1;margin-top:10px}
+.review-screen .task-copy{min-width:0;flex:1}
+.review-heading-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.review-heading-line h2{margin:0}
+.review-heading-line .review-all-filter{margin:0;min-height:40px;font-size:14px}
+.review-screen .review-scope button{min-height:42px;font-size:14px}
+.review-week-picker{min-height:46px}
+.review-week-picker select{font-size:14px;max-width:180px}
+.review-screen .photo-tabs button{min-height:44px;font-size:14px}
+.photo figcaption{display:block;font-size:14px;line-height:1.6}
+.photo figcaption>strong{font-size:15px}
+.photo-meta{display:grid;gap:4px;margin-top:10px;padding:12px 14px;border-radius:6px;background:#f1f4ef;color:#303b31}
+.photo-meta strong{font-size:18px;font-weight:650;overflow-wrap:anywhere}
+.photo-meta span{font-size:15px;color:#39483b}
+.photo-meta small{font-size:14px;color:#647164}
+.panel-photo figcaption{font-size:14px}
+.review-screen .report-text>span{font-size:14px;color:#555}
+.review-screen .report-text p{font-size:17px}
+.review-screen .detail-note{font-size:14px;line-height:1.7}
+.review-screen .review-return{font-size:17px;line-height:1.8;padding:18px}
+.review-screen .review-return-head{font-size:15px;gap:12px;flex-wrap:wrap}
+.extension-review h3,.panel-extension h3{font-size:21px!important;line-height:1.6}
+.extension-review h4,.panel-extension h4{font-size:20px!important;line-height:1.5}
+.extension-review .dates,.panel-extension .dates{display:block;font-size:15px;line-height:1.8;padding:17px;background:#f6f4ed;border-radius:7px}
+.extension-review .dates strong,.panel-extension .dates strong{display:block;margin:4px 0 10px;font-size:24px;line-height:1.4}
+.request-reason{font-size:17px;line-height:1.85;color:#333;padding:16px 0}
+.request-actions,.actions .buttons{display:flex;gap:12px;flex-wrap:wrap}
+.request-actions button,.review-screen .actions button{min-height:58px;height:auto;min-width:120px;padding:14px 25px;font-size:19px;font-weight:650;flex:1}
+.review-screen .actions{flex-wrap:wrap;gap:15px}
+.review-screen .actions .buttons{flex:1;min-width:250px}
+.review-screen .action-note,.approval-note{font-size:14px;line-height:1.7}
+.review-history-head{flex-wrap:wrap;margin-bottom:18px}
+.review-history-head h3{font-size:19px}
+.review-history-head button{height:auto;min-height:48px;padding:12px 18px;font-size:16px}
+.history-photos figcaption,.history-events{font-size:15px;line-height:1.7}
+.history-photos figcaption span{font-size:14px}
+.request-log-toolbar button,.request-log-actions button{height:auto;min-height:50px;padding:12px 20px;font-size:17px}
+.request-card>strong{font-size:18px}
+.request-preview,.request-log-reason,.thread-request p,.thread-message p{font-size:15px;line-height:1.8}
+.request-log-meta,.thread-meta,.thread-status{font-size:14px}
+.request-dates span{font-size:14px}
+.request-dates b{font-size:22px}
+
+.field-manager .field-title h1{font-size:32px}
+.field-manager .field-pill{font-size:15px;font-weight:650;line-height:1.5;padding:7px 11px;height:auto;white-space:normal}
+.field-manager .field-pill.ai{background:#e7eff9;color:#315e8c;border:1px solid #c6d8ec}
+.field-manager .field-pill.muted{background:#efefec;color:#5c5f59;border:1px solid #dddeda}
+.field-manager .field-pill.done{background:#262b26;color:white}
+.field-manager .field-task>div{gap:10px;align-items:center;flex-wrap:wrap}
+.field-manager .field-detail-heading{flex-wrap:wrap;gap:12px}
+.field-manager .field-detail-heading h2{font-size:25px}
+.field-manager .field-return button[data-request-history]{width:100%;text-align:left}
+.field-manager .field-change-button{width:100%;margin:0 0 22px}
+.field-manager .field-filters button{min-height:44px;font-size:14px}
+.field-manager .field-task h3{font-size:19px}
+.field-manager .field-last button{min-height:44px;font-size:14px}
+.field-manager .field-send{min-height:58px;font-size:18px;line-height:1.5;padding:16px;font-weight:650}
+.field-manager .field-task footer{align-items:center;flex-wrap:wrap;gap:8px;font-size:14px;line-height:1.6}
+.field-manager .field-task footer b{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:650;white-space:normal}
+.field-manager .field-photo-actions .field-upload,.field-manager .field-photo-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:0;flex:1;padding:12px;font-size:14px;line-height:1.5;text-align:center}
+.field-manager .field-quick button{min-height:48px;font-size:14px}
+.field-manager .field-filters button,.field-manager .field-last button{min-height:48px}
+.field-manager #field-back{min-height:44px;padding:8px 0;font-size:14px;line-height:1.5}
+.field-manager .field-task>.task-meta{justify-content:flex-start}
+.field-manager .field-role,.field-manager .eyebrow,.field-manager .field-week small,.field-manager .field-stats>div>span,.field-manager .field-stats small,.field-manager .field-section-title>span,.field-manager .field-label>span,.field-manager .field-label label,.field-manager .field-meta,.field-manager .field-note,.field-manager .field-footer,.field-manager .field-last,.field-manager .field-handoff strong,.field-manager .field-handoff b,.field-manager .field-handoff p,.field-manager .field-handoff small,.field-manager .field-rejection strong,.field-manager .field-rejection p,.field-manager .field-progress>strong,.field-manager .field-extension>label{font-size:14px;line-height:1.6}
+.field-manager .field-title p:not(.eyebrow){font-size:16px;line-height:1.6}
+.field-manager #photo-state,.field-manager #photo-empty small,.field-manager #extension-fields small,.field-manager #extension-fields label,.field-manager #api-connect label,.field-manager .api-captured{font-size:14px;line-height:1.6}
+.field-manager #photo-empty strong{font-size:16px}
+.field-manager .field-empty p{font-size:16px}
+.field-manager .field-empty small,.field-manager .request-card>small,.field-manager .api-thread article small,.field-manager .api-change label,.field-manager .api-thread label,.field-manager .api-decisions label{font-size:14px;line-height:1.6}
+.field-manager .field-empty,.field-manager .dialog-content{font-size:16px}
+.field-manager .field-error,.field-manager #field-error,.field-manager #field-success{font-size:14px;line-height:1.6}
+.selected-city,.map-selection .selected-meta label,.selected-hint,.map-legend,.site-clock-zone,.site-clock-korea small,.summary-source,.summary-footnote,.summary-metric small,.pending-row small,.summary-section-title>span,.extension-summary p{font-size:14px;line-height:1.6}
+.work .badge{display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;min-width:24px;width:auto;height:24px;padding:3px 6px}
+.map-heading span,.map-note,.map-selection .eyebrow,.summary-heading .eyebrow,.summary-metric strong span,.pending-trail,.extension-summary>div,.extension-summary>a,.extension-summary>small,.home-footer,.footer{font-size:14px;line-height:1.6}
+.summary-section-title h3,.pending-row strong,.extension-summary>strong{font-size:16px;line-height:1.6}
+.review-week-picker>span,.review-screen .detail-head .tag,.review-screen .review-return-head strong{font-size:15px;line-height:1.6}
+.field-manager .field-task footer{font-size:14px}
+.report-paper,.report-paper p,.report-paper .report-mini,.report-paper .evidence-copy,.report-paper .next-list,.report-paper table,.report-paper .snapshot-note,.report-paper .report-period,.report-paper .next-total,.report-paper small,.report-site-link p,.report-site-link a,.report-site-link small{font-size:14px;line-height:1.7}
+
+/* Keep the page footprint stable; content sizing belongs inside each card. */
+.map-grid{grid-template-rows:880px}
+.map-selection{min-height:0;overflow:hidden}
+.map-selection .selected-title{gap:8px;flex-shrink:0}
+.map-selection .selected-title h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map-selection .selected-title .tag{flex-shrink:0;white-space:nowrap}
+.map-selection .selected-city{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}
+.map-selection .selected-clock,.map-selection .selected-meta,.map-selection .selected-photo,.map-selection .selected-photo-placeholder,.map-selection #open-site{flex-shrink:0}
+.map-selection .selected-hint{height:68px;min-height:68px;overflow:auto;line-height:1.5;margin-bottom:16px}
+.review-screen .task-meta,.field-manager .task-meta{gap:6px 8px;line-height:1.4}
+.review-screen .task-date,.field-manager .field-task .task-date{line-height:1.4}
+.gantt-screen .chart{height:auto;max-height:none;overflow-x:auto;overflow-y:hidden}
+.gantt-screen .chart-row{height:auto;align-items:stretch}
+.gantt-screen .chart-header{position:static;min-height:58px}
+.gantt-screen .chart-header .day{min-height:58px;height:100%;padding:12px 4px}
+.gantt-screen .track{align-items:stretch}
+.gantt-screen .bar{top:50%;transform:translateY(-50%);height:12px}
+.gantt-screen .panel{max-height:none;overflow:visible}
+.gantt-screen .weeks .week{height:auto;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.3}
+.gantt-screen .weeks .week small{margin:0;display:block}
+.field-manager .field-title{margin:16px 0 20px}
+.field-manager .field-title p:not(.eyebrow){line-height:1.45;margin-top:8px}
+.field-manager .field-task{padding:14px;margin-bottom:8px}
+.field-manager .field-task h3{margin:8px 0 4px;line-height:1.4}
+.field-manager .field-task .task-kind,.field-manager .field-task footer{line-height:1.4}
+.field-manager .field-task .task-bottom{margin-top:8px}
+.field-manager .field-task footer b{min-height:32px}
+.field-manager .field-label{margin:18px 0 10px;align-items:flex-start;flex-wrap:wrap}
+.field-manager .field-label>span{line-height:1.4}
+.field-manager .field-handoff p,.field-manager .field-handoff small,.field-manager .field-rejection p,.field-manager .field-meta,.field-manager .field-note{line-height:1.45}
+.field-manager .field-handoff strong,.field-manager .field-rejection strong{margin-bottom:8px}
+.field-manager .field-detail-heading{align-items:flex-start}
+
+@media(max-width:1100px){
+ .review-route-card{padding:12px;align-items:flex-start}
+ .review-route-card small{font-size:14px}
+ .review-screen .review{grid-template-columns:260px minmax(0,1fr)}
+ .review-screen .photo-grid{grid-template-columns:1fr}
+ .review-route-heading{align-items:flex-start;flex-wrap:wrap}
+}
+@media(max-width:950px){
+ .map-grid{grid-template-rows:auto auto}
+ .map-selection{height:850px}
+ .review-screen .review{height:auto;min-height:0;grid-template-columns:1fr}
+ .review-screen #task-list{display:block;max-height:330px;overflow-y:auto}
+ .review-screen .task-status-group{display:block}
+ .review-screen .task-status-heading{flex-direction:row;align-items:center;border-right:0}
+ .gantt-screen .panel{max-height:none}
+ .review-screen .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .review-screen .photo-grid.single{grid-template-columns:1fr}
+ .map-selection .selected-title h2{font-size:30px}
+ .map-card .map-stage{min-height:400px;flex-basis:auto}
+}
+@media(max-width:600px){
+ .heading h1{font-size:32px}
+ .heading p{font-size:14px}
+ .sidebar-home{min-height:44px;font-size:16px;margin:12px 0}
+ .map-stage{overflow-x:auto}
+ .map-legend{gap:10px;font-size:14px}
+ .map-card .home-stats{padding:12px;gap:8px}
+ .map-card .home-stat{padding:11px;min-height:100px}
+ .map-card .home-stat>span{font-size:14px}
+ .map-card .home-stat strong{font-size:27px}
+ .home-time-controls{flex:1;min-width:0}
+ .home-time-controls #time-settings{width:100%;text-align:center;white-space:normal}
+ .review-route-options{grid-template-columns:1fr;gap:8px}
+ .review-route-card{min-height:70px;align-items:center}
+ .review-route-card small{font-size:14px}
+ .review-screen .detail{padding:18px}
+ .review-screen .detail-head h2{font-size:25px}
+ .review-screen .photo-grid{grid-template-columns:1fr}
+ .review-screen .task-facts dd{font-size:17px}
+ .review-screen .review-history .task-timeline{display:block}
+ .review-history-head button{width:100%}
+ .gantt-screen .chart{overflow-x:auto;overflow-y:hidden;height:auto}
+ .gantt-screen .chart-row,.gantt-screen .week-band{min-width:950px}
+ .gantt-screen .timeline-title .muted{display:block}
+ .gantt-screen .legend{font-size:14px}
+ .gantt-screen .chart-header .day{font-size:14px}
+ .map-card .map-stage{min-height:360px}
+ .map-card .world-map{min-width:750px}
+ .field-manager .field-return{margin-top:12px}
+ .field-manager .field-detail-heading .field-pill{max-width:100%}
+ .field-manager .demo-dialog{max-height:92dvh}
+}
+/* Compact layouts: field C, HQ A. */
+.heading h1{font-size:30px;line-height:1.25;letter-spacing:-.8px}
+.heading p{font-size:14px;line-height:1.45;margin-top:5px}
+.map-grid{grid-template-rows:720px}
+.map-card .map-stage{min-height:410px}
+.map-card .home-stats{padding:12px;gap:10px}
+.map-card .home-stat{min-height:76px;padding:10px 14px;gap:5px}
+.map-card .home-stat strong{font-size:25px}
+.map-selection{padding:16px}
+.map-selection .selected-title h2{font-size:26px}
+.map-selection .selected-title{margin-top:10px}
+.map-selection .selected-photo:not([hidden]),.selected-photo-placeholder{height:125px!important;min-height:125px;max-height:125px;margin-top:10px}
+.selected-clock{padding:10px 12px;margin-top:10px;gap:6px}
+#site-local-clock{font-size:21px}
+.site-clock-korea{padding-top:6px}
+.map-selection .selected-meta{margin-top:12px;gap:9px}
+.map-selection .selected-meta strong{margin-top:3px}
+.map-selection .selected-hint{height:52px;min-height:52px;margin:9px 0;line-height:1.4}
+.map-selection .primary{min-height:44px}
+.home-time-controls #time-settings,.work .head-actions .primary{min-height:44px;padding:9px 14px;font-size:14px}
+.sidebar-home{min-height:44px;font-size:15px;margin-bottom:18px}
+.sidebar-home svg{width:19px;height:19px}
+.review-screen .review{grid-template-columns:360px minmax(0,1fr)}
+.review-screen .task{padding:10px 12px}
+.review-screen .task-body{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:10px}
+.review-screen .task img,.review-screen .task-no-thumb{width:56px;height:56px;object-fit:cover}
+.review-screen .task-meta{gap:5px}
+.review-screen .task-name{font-size:16px;line-height:1.35;margin:4px 0 2px}
+.review-screen .task-date{font-size:13px;line-height:1.4}
+.review-screen .task-bottom{display:flex;flex-direction:column;align-items:flex-end;gap:4px;margin:0}
+.review-screen .task .tag{font-size:13px;padding:4px 7px;line-height:1.4;white-space:nowrap}
+.review-screen .task-status-group+.task-status-group{border-top:1px solid #e7e7e1;margin-top:0}
+.review-route-options{gap:8px}
+.review-route-card{min-height:68px;padding:10px 13px}
+.review-screen .detail{padding:20px}
+.review-screen .detail-head h2{font-size:24px}
+.review-screen .task-facts,.gantt-screen .task-facts{display:flex;flex-wrap:wrap;gap:10px 28px;padding:12px 14px;margin:12px 0}
+.task-facts div{flex:0 1 auto;min-width:105px}
+.task-facts dt{font-size:13px;margin-bottom:4px}
+.task-facts dd{font-size:16px;line-height:1.35}
+.photo figcaption{margin-top:6px}
+.photo-meta{display:flex;align-items:center;gap:5px 16px;flex-wrap:wrap;width:fit-content;max-width:100%;margin-top:6px;padding:7px 10px;line-height:1.4}
+.photo-meta strong,.photo-meta span,.photo-meta small{font-size:13px;line-height:1.4}
+.field-manager .field-task{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto auto;gap:2px 10px;align-items:center;min-height:0;padding:11px 13px;margin-bottom:8px}
+.field-manager .field-task.active{padding:10px 12px}
+.field-manager .field-task>.task-meta{grid-column:1;grid-row:1;justify-content:flex-start}
+.field-manager .field-task h3{grid-column:1;grid-row:2;font-size:17px;line-height:1.35;margin:2px 0}
+.field-manager .field-task .task-kind{grid-column:1;grid-row:3;font-size:13px;line-height:1.35}
+.field-manager .field-task .task-bottom,.field-manager .field-task footer{display:contents}
+.field-manager .field-task .task-date{grid-column:1;grid-row:4;font-size:13px;line-height:1.4}
+.field-manager .field-task .field-pill{grid-column:2;grid-row:2 / 4;justify-self:end;font-size:13px;line-height:1.35;padding:5px 7px}
+.field-manager .field-task footer b{grid-column:2;grid-row:4;justify-self:end;min-height:0;font-size:13px;line-height:1.4}
+@media(max-width:950px){.map-grid{grid-template-rows:auto auto}.map-selection{height:700px}.review-screen .review{grid-template-columns:1fr}}
+/* English labels need room inside the narrow task queue. */
+html:lang(en) .review-screen .review-scope{display:flex;flex-wrap:wrap;width:auto;max-width:100%;min-width:0}
+html:lang(en) .review-screen .review-scope button{flex:1 1 90px;min-width:0;white-space:normal;word-break:normal;overflow-wrap:normal;line-height:1.4;padding:8px 6px}
+@media(max-width:600px){.heading h1{font-size:27px}.map-card .map-stage{min-height:330px}.map-selection{height:700px}.review-screen .task-body{grid-template-columns:50px minmax(0,1fr) auto}.review-screen .task img,.review-screen .task-no-thumb{width:50px;height:50px}.review-screen .task .tag{white-space:normal;text-align:center}.review-screen .task-facts{gap:10px 18px}.task-facts div{min-width:90px}}
+/* Keep controls and calendar labels consistent across all weeks. */
+.home-time-controls #time-settings,.work .head-actions #add-site{min-height:44px;height:44px;padding:0 14px;border:1px solid #111;border-radius:6px;background:#111;color:#fff;font:600 14px/1.2 'Noto Sans KR',sans-serif;white-space:nowrap}
+.gantt-screen .weeks{grid-template-columns:repeat(16,minmax(0,1fr))}
+.gantt-screen .weeks .week{width:100%;box-sizing:border-box;font:500 14px/1.3 'Noto Sans KR',sans-serif}
+.gantt-screen .weeks .week small{font:400 14px/1.3 'Noto Sans KR',sans-serif}
+.gantt-screen .panel-extension h3 .pill{display:inline-flex;align-items:center;min-height:30px;padding:5px 9px;font-size:14px;line-height:1.4;vertical-align:middle}
+@media(max-width:600px){.gantt-screen .weeks{grid-template-columns:repeat(8,minmax(0,1fr))}.home-time-controls #time-settings,.work .head-actions #add-site{height:auto;min-height:44px;white-space:normal}}
+/* Three review groups share the same colors in filters and task status. */
+.review-screen .group-review{background:#e8f0f7;color:#315d7b;border-color:#cadbe8}
+.review-screen .group-schedule{background:#fbf1df;color:#795b29;border-color:#ead8b5}
+.review-screen .group-done{background:#e8f3ea;color:#356b45;border-color:#c9dfce}
+.review-screen .review-route-card[aria-pressed="true"]{box-shadow:inset 0 0 0 1px currentColor}
+.review-screen .task-name,.review-screen .review-route-card strong,.review-screen .queue-title{font-weight:600}
+.field-manager .field-task:disabled{opacity:.65;cursor:default;background:#f1f2ef}
+.field-sent{padding:15px;background:#f5f7f4;border:1px solid #e0e5de;border-radius:8px;margin-top:16px}
+.field-sent h3{font-size:17px;margin:0 0 10px}
+.field-sent p{font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.field-sent img{display:block;width:100%;max-height:300px;object-fit:contain;background:#eee;border-radius:6px}
+.field-sent button{min-height:44px;padding:8px 12px;background:#fff;border:1px solid #ccd4c9;border-radius:6px;font-size:14px}
+/* Uniform task rows; the table itself grows with the number of tasks. */
+html:has(body.gantt-screen){overflow-y:scroll}
+.gantt-screen .chart-row:not(.chart-header){height:72px;min-height:72px;max-height:72px}
+.gantt-screen .chart-row[data-id] .task-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gantt-screen .chart-row[data-id] .task-label .row-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.review-screen .review-route-options{margin-bottom:18px}
+.review-screen .task-name,.review-screen .review-route-card strong,.review-screen .queue-title,.field-manager .field-task h3,.field-manager .field-task footer b{font-weight:400}
+.field-manager .field-task{grid-template-rows:auto auto auto}
+.field-manager .field-task .task-date{grid-row:3;white-space:normal}
+.field-manager .field-task .field-pill{grid-row:2}
+.field-manager .field-task footer b{grid-row:3}
+/* Balance the spacing between the source, task name and date. */
+.review-screen .task-copy .task-name{margin:1px 0 2px;line-height:1.35}
+/* Keep the source chip compact so the task name sits closer to the ID. */
+.review-screen .task-copy .task-meta .review-source-chip{padding:1px 7px}
+.review-screen .task-copy .task-name{margin:0 0 3px}

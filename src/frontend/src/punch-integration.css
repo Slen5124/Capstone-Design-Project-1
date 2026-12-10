@@ -1,0 +1,11 @@
+/* Workspace adapters only; the inspection screen owns its own component CSS. */
+.punch-page{margin:20px 0;min-width:0}
+.punch-todos{margin:18px 0;padding:14px;border:1px solid #ead4d0;border-radius:7px;background:#fffafa}
+.punch-todos>h3{font-size:14px;line-height:1.5;margin:0 0 8px;color:#932c29}
+.punch-todos>p{font-size:12px;line-height:1.6;color:#777;margin:0 0 12px}
+.punch-todos>.secondary{margin-top:12px;max-width:100%;white-space:normal}
+.punch-todos .punch-tag--rework{color:#a32929;background:#fff0ee}
+[data-punch-load-error]{font-size:12px;color:#a32929;overflow-wrap:anywhere}
+[data-punch-active="true"]>[hidden]{display:none!important}
+@media(max-width:760px){.punch-page{margin:12px 0}.punch-todos{padding:10px}}
+

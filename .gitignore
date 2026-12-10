@@ -293,3 +293,42 @@ tmp/
 
 # Public architecture diagram (diagram only, no site photos)
 !/docs/architecture/system_architecture.png
+
+# Additional private working-copy exclusions
+# ===== 데이터 (CCTV/개인정보 포함 가능 - 절대 커밋 금지) =====
+data/raw/*
+data/processed/*
+# 비공개 멘토 미팅 자료·수행계획서 원본
+# 영상 원본
+# ===== Python =====
+# ===== Jupyter =====
+# ===== 환경 변수 / 비밀 =====
+# AWS 접속 설정과 호스트 키 복사본은 로컬 전용
+# ===== 모델 가중치 =====
+# ===== IDE / OS =====
+# Device credentials: never publish private bundles or installation passwords
+# Private operating state and generated artifacts
+# Local-only frontend media, reports, fonts, and generated build state
+/src/frontend/src/assets/**/*.jpg
+/src/frontend/src/assets/**/*.jpeg
+/src/frontend/src/assets/**/*.png
+/src/frontend/src/assets/**/*.pdf
+/src/frontend/src/assets/**/*.md
+/src/frontend/src/assets/**/*.ttf
+/src/frontend/src/assets/**/*.woff
+/src/frontend/src/assets/**/*.woff2
+/src/frontend/.build-state.json
+/src/frontend/.portal-build-state.json
+# Public repository: keep operating templates, records and private services local.
+/src/frontend/baseline-manifest.json
+/src/frontend/src/*.html
+/src/frontend/src/assets/
+/src/frontend/tests/*/
+/src/backend/
+/src/portal/
+/src/camera/
+/src/vision/
+/src/reporting/
+/deploy/
+/tests/
+/.github/workflows/project-contracts.yml

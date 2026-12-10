@@ -9,8 +9,16 @@ from uuid import NAMESPACE_URL, uuid5
 from zoneinfo import ZoneInfo
 
 import pytest
+from protected_file_fixtures import protected_files
 
 import oxblue_monitor as monitor
+
+
+@pytest.fixture(autouse=True)
+def provisioned_monitor_files(tmp_path,protected_files):
+    protected_files(tmp_path/'ingress.json')
+    protected_files(tmp_path/'collector-health.json')
+    protected_files(tmp_path/'collector-config.json')
 
 NOW = datetime(2026, 12, 4, 12, 15, tzinfo=timezone.utc)
 PROFILE = dict(site_code='las-vegas', location_id='loc', schedule_id='schedule',
@@ -212,6 +220,8 @@ def test_approved_dns_address_is_pinned_and_tls_uses_original_host(monkeypatch):
         def connect(self,address): calls.append(('connect',address))
         def close(self): pass
     class Context:
+        verify_mode=ssl.CERT_REQUIRED
+        check_hostname=True
         def wrap_socket(self,raw,*,server_hostname):
             calls.append(('tls_host',server_hostname))
             return raw
@@ -265,6 +275,7 @@ def collector_document(*,mode='live',captured=None,as_of=None):
 
 def collector_config(tmp_path,doc):
     path=tmp_path/'collector-health.json';path.write_text(json.dumps(doc))
+    path.chmod(0o600)
     return {'sources':{'las-vegas':{'view_key':'overview','camera_id':'approved-camera','collector_state_path':str(path)}}}
 
 
@@ -367,6 +378,7 @@ def source_only_binding(tmp_path, *, historical=False, registration_blocked=Fals
         item['source_connection'].update(state='error', code='OXBLUE_VISION_PROFILE_NOT_CONFIGURED')
     path = tmp_path/'collector-health.json'
     path.write_text(json.dumps(doc))
+    path.chmod(0o600)
     return {'sources': {'remote-site': {'camera_id': profile['camera_id'], 'view_key': profile['view_key'],
                                        'collector_state_path': str(path)}}}
 
@@ -454,6 +466,7 @@ def test_source_only_probe_binding_must_match_approved_camera(tmp_path, change, 
 def test_monitor_cli_loads_protected_collector_profiles(tmp_path, duplicate):
     ingress = tmp_path/'ingress.json'
     ingress.write_text(json.dumps({'schema_version': 1, 'profiles': []}))
+    ingress.chmod(0o600)
     collector = tmp_path/'collector-config.json'
     profiles = [COLLECTOR_ONLY]
     if duplicate:
@@ -461,6 +474,7 @@ def test_monitor_cli_loads_protected_collector_profiles(tmp_path, duplicate):
         other[duplicate] = COLLECTOR_ONLY[duplicate]
         profiles.append(other)
     collector.write_text(json.dumps({'schema_version': 1, 'profiles': profiles}))
+    collector.chmod(0o600)
     output = tmp_path/'health.json'
     result = monitor.main(['--ingress-config', str(ingress), '--collector-config', str(collector),
                            '--probe-config', str(tmp_path/'no-probe-config'), '--state', str(output)])
