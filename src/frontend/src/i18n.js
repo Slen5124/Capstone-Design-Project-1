@@ -1,6 +1,23 @@
 /* UI-only language preference. Original task names, evidence and comments stay intact. */
 ((root)=>{
   const entries={
+    'AI 관측 자료':'AI observations',
+    'AI 관측·검토 이력 ↗':'AI observation / review history ↗',
+    'AI 관측·검토 이력':'AI observation / review history',
+    '최신 AI 관측을 불러오는 중…':'Loading the latest AI observation…',
+    '이 조회 주차까지 유효한 AI 관측 사진이 없습니다.':'No valid AI observation photo is available through this reporting week.',
+    'AI 사진과 분석값을 불러오지 못했습니다. 다시 시도해 주세요.':'Unable to load the AI photo and measurements. Please retry.',
+    'AI 관측 원본 사진 크게 보기':'Enlarge the original AI observation photo',
+    'AI 관측 원본 사진':'Original AI observation photo',
+    '원본 크게 보기':'Enlarge original',
+    '최신 AI 관측 사진':'Latest AI observation photo',
+    '표면 설치율':'Surface installed',
+    '선택 영역 설치율':'ROI installed',
+    '촬영 일시':'Captured',
+    '분석 일시':'Analyzed',
+    '사진 판정':'Evidence validity',
+    '유효 관측':'Valid observation',
+    '사진 속 표면의 설치 비율이며 작업 전체 진행률이나 본사 완료 승인을 뜻하지 않습니다.':'This measures the installed surface in the photo, not overall task progress or HQ completion approval.',
     "완료 후 재보고":"Resubmitted after completion",
     "완료 후 재보고 →":"Submit again after completion →",
     "이전 완료 확인일":"Previous completion confirmed",
