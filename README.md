@@ -111,9 +111,11 @@ API·DB, 현재 FE·로그인, Vision·보고서 워커와 배포 도구를 포�
 - [시스템 구조도·팀별 일정 분석](docs/planning/02-03-analysis.md)
 - [Git 산출물·이슈 초안·PR 순서](docs/planning/git-deliverables-plan.md)
 
-## ERD와 업무별 데이터 흐름
+## 최신 운영 DB 전체 명세
 
-[운영 DB 구조와 사용법](docs/architecture/erd-workflow/README.md)에 **20개 저장 테이블·186개 필드**와 업무 흐름을 정리했습니다. 2026년 11월 9일 운영 조회에서 호환·조회 뷰는 0개입니다. [한국어 상세 트리](docs/architecture/DB_한국어_상세_트리.md)와 [설계 결정](docs/planning/2026-11-09-db-design-decisions.md)도 참고하세요. 기존 ERD와 SQL은 005 단계의 호환 뷰를 포함하므로 현재 운영 구조와 구분해야 합니다.
+[최신 운영 DB 전체 명세](docs/architecture/operating-db/README.md)는 2026년 12월 11일 운영 DB를 읽기 전용으로 조회한 **3개 업무 스키마, 43개 테이블, 451개 필드**를 다룹니다. 전체 필드와 관계, 제약조건, 인덱스, 트리거 및 함수 시그니처를 [구조 JSON](docs/architecture/operating-db/schema.json)과 함께 제공합니다. 실제 업무 데이터와 접속 정보, 비밀 설정, 함수 본문은 포함하지 않습니다. 이 명세는 조회 시점의 구조 기록이며 복구용 전체 백업이나 설치 SQL이 아닙니다.
+
+[005 단계 ERD와 업무 흐름](docs/architecture/erd-workflow/README.md), [11월 한국어 상세 트리](docs/architecture/DB_한국어_상세_트리.md), [설계 결정](docs/planning/2026-11-09-db-design-decisions.md)은 과거 설계 기록입니다. 과거 20개 테이블 및 12개 호환 뷰 자료를 최신 명세와 구분해 사용합니다.
 
 [업무 API 코드와 연결 안내](docs/api/README.md)에는 인증·현장 제출·검토·변경 요청·보고서 API와 OpenAPI 명세가 있습니다. 로컬 구현이며 PostgreSQL 통합 검증과 운영 배포는 별도 작업입니다.
 
