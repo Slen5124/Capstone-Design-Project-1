@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Vision weekly delivery 1.0",
+  "description": "Shape for authoring a complete weekly payload. The delivery validator and backend check checklist membership, cross-references, revision ordering, calendar and media registration.",
+  "type": "object",
+  "required": ["schema_version", "site_id", "model", "delivery", "targets", "views", "daily_progress"],
+  "properties": {
+    "schema_version": {"const": "vision_output/1.0"},
+    "site_id": {"$ref": "#/$defs/siteCode"},
+    "is_example": {"type": "boolean", "description": "The operating delivery validator rejects true."},
+    "model": {
+      "type": "object",
+      "required": ["source", "model_version"],
+      "properties": {
+        "source": {"const": "model"},
+        "model_version": {"$ref": "#/$defs/text"}
+      }
+    },
+    "delivery": {"$ref": "#/$defs/delivery"},
+    "targets": {"type": "array", "items": {"$ref": "#/$defs/target"}},
+    "views": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["view_id"],
+        "properties": {"view_id": {"$ref": "#/$defs/text"}}
+      }
+    },
+    "daily_progress": {"type": "array", "items": {"$ref": "#/$defs/dailyRow"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "^\\S(?:[\\s\\S]*\\S)?$"},
+    "siteCode": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,80}$"},
+    "day": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "uuid": {"type": "string", "format": "uuid", "pattern": "^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"},
+    "fraction": {"type": "number", "minimum": 0, "maximum": 1},
+    "nullableFraction": {"anyOf": [{"$ref": "#/$defs/fraction"}, {"type": "null"}]},
+    "box": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"$ref": "#/$defs/fraction"}},
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["site_code", "schedule_version", "week", "revision", "batch_id", "status", "period_start", "period_end"],
+      "properties": {
+        "site_code": {"$ref": "#/$defs/siteCode"},
+        "schedule_version": {"type": "string", "pattern": "^v[0-9]{3,}$"},
+        "week": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "revision": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "batch_id": {"$ref": "#/$defs/uuid"},
+        "status": {"const": "completed"},
+        "period_start": {"$ref": "#/$defs/day"},
+        "period_end": {"$ref": "#/$defs/day"}
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": ["target_id", "name", "surface_type"],
+      "properties": {
+        "target_id": {"$ref": "#/$defs/text"},
+        "name": {"$ref": "#/$defs/text"},
+        "surface_type": {"enum": ["wall", "ceiling", "floor"]},
+        "schedule_link": {
+          "type": ["object", "null"],
+          "propertyNames": {"$ref": "#/$defs/text"},
+          "additionalProperties": {"$ref": "#/$defs/taskLink"}
+        }
+      }
+    },
+    "taskLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "task_id": {"$ref": "#/$defs/uuid"},
+        "source_task_id": {"$ref": "#/$defs/text"}
+      }
+    },
+    "dailyRow": {
+      "type": "object",
+      "required": ["date", "site_id", "target_id", "activity_id", "source", "revision", "status", "provisional", "installed_ratio"],
+      "properties": {
+        "date": {"$ref": "#/$defs/day"},
+        "site_id": {"$ref": "#/$defs/siteCode"},
+        "target_id": {"$ref": "#/$defs/text"},
+        "activity_id": {"$ref": "#/$defs/text"},
+        "source": {"const": "model"},
+        "revision": {"type": "integer", "minimum": 1},
+        "status": {"enum": ["ok", "held", "low_confidence"]},
+        "provisional": {"type": "boolean"},
+        "installed_ratio": {"$ref": "#/$defs/nullableFraction"},
+        "observed_fraction": {"$ref": "#/$defs/nullableFraction"},
+        "view_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+        "photo_file_id": {"$ref": "#/$defs/uuid"},
+        "overlay_file_id": {"anyOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
+        "box": {"$ref": "#/$defs/box"}
+      },
+      "if": {
+        "properties": {
+          "status": {"const": "ok"},
+          "provisional": {"const": false},
+          "installed_ratio": {"type": "number"},
+          "observed_fraction": {"anyOf": [{"type": "null"}, {"type": "number", "minimum": 0.30}]}
+        }
+      },
+      "then": {
+        "required": ["view_ids", "photo_file_id", "box"],
+        "properties": {"view_ids": {"minItems": 1}}
+      }
+    }
+  }
+}
